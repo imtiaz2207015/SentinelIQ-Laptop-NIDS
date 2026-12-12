@@ -2507,7 +2507,7 @@ html { scroll-behavior: smooth; }
 
 /* ===== Settings Page (Tabbed Calm Flat Redesign) & Alert Pop-Up Toast ===== */
 .st-page {
-  max-width: 860px;
+  max-width: 760px;
   margin: 0 auto;
   padding-bottom: 36px;
   display: grid;
