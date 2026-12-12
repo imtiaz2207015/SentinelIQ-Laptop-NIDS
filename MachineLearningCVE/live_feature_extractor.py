@@ -624,10 +624,15 @@ def log_alert(attack_type, src, dst, dport, detail="", *, source=None, features=
 # ---------------- Load model ----------------
 print("Loading model...")
 MODEL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "selected_features_model.pkl")
-saved = joblib.load(MODEL_PATH)
-model = saved['model']
-features = saved['features']
-print("Model loaded. Features expected:", len(features))
+if os.path.exists(MODEL_PATH):
+    saved = joblib.load(MODEL_PATH)
+    model = saved['model']
+    features = saved['features']
+    print("Model loaded. Features expected:", len(features))
+else:
+    model = None
+    features = []
+    print("[WARN] Model file not found; running in rule-based detection mode only.")
 print("Platform alerts:", "ON -> " + ALERT_API if SENSOR_KEY else "OFF (SENSOR_KEY not set)")
 print("Ignoring sources:", ", ".join(sorted(IGNORE_SRC)) or "none")
 
@@ -1026,7 +1031,7 @@ def process_packet(pkt):
 
     # --- ML-based prediction on flow (packets 2-5, then every 10th) ---
     total_pkts = len(flow['fwd_packets']) + len(flow['bwd_packets'])
-    if total_pkts >= 2 and (total_pkts <= 5 or total_pkts % 10 == 0):
+    if model is not None and features and total_pkts >= 2 and (total_pkts <= 5 or total_pkts % 10 == 0):
         feat = extract_features(flow)
         X = np.array([[feat[f] for f in features]])
         with warnings.catch_warnings():
