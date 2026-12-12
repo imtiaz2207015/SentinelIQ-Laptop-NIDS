@@ -2507,7 +2507,8 @@ html { scroll-behavior: smooth; }
 
 /* ===== Settings Page (Tabbed Calm Flat Redesign) & Alert Pop-Up Toast ===== */
 .st-page,
-.layout .content > .st-page {
+.layout .content > .st-page,
+.layout .content > .help-page {
   max-width: 720px;
   width: 100%;
   margin: 0 auto;
