@@ -289,6 +289,7 @@ def init_db():
       popup_alert_level TEXT NOT NULL DEFAULT 'critical_high');
     ALTER TABLE sensors ADD COLUMN IF NOT EXISTS alert_email_level TEXT NOT NULL DEFAULT 'critical';
     ALTER TABLE sensors ADD COLUMN IF NOT EXISTS popup_alert_level TEXT NOT NULL DEFAULT 'critical_high';
+    ALTER TABLE sensors ADD COLUMN IF NOT EXISTS webhook_url TEXT NOT NULL DEFAULT '';
     CREATE INDEX IF NOT EXISTS idx_sensors_owner ON sensors(owner_user_id);
 
     CREATE TABLE IF NOT EXISTS alerts(
@@ -331,6 +332,7 @@ def init_db():
     ALTER TABLE sensor_status ADD COLUMN IF NOT EXISTS sensor_id INTEGER;
     ALTER TABLE sensor_status ADD COLUMN IF NOT EXISTS sensor_ip TEXT;
     ALTER TABLE sensor_status ADD COLUMN IF NOT EXISTS gateway_ip TEXT;
+    ALTER TABLE sensor_status ADD COLUMN IF NOT EXISTS connections_json TEXT NOT NULL DEFAULT '[]';
     CREATE UNIQUE INDEX IF NOT EXISTS idx_sensor_status_owner ON sensor_status(owner_user_id);
 
     CREATE TABLE IF NOT EXISTS email_cooldown(
@@ -429,7 +431,9 @@ def init_db():
       owner_user_id INTEGER NOT NULL,
       sensor_id INTEGER,
       ip TEXT NOT NULL,
+      label TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL);
+    ALTER TABLE allowlist ADD COLUMN IF NOT EXISTS label TEXT NOT NULL DEFAULT '';
     CREATE UNIQUE INDEX IF NOT EXISTS idx_allowlist_owner_ip ON allowlist(owner_user_id, ip);
     CREATE INDEX IF NOT EXISTS idx_allowlist_owner ON allowlist(owner_user_id);
 
@@ -1346,6 +1350,13 @@ def _store_validated_alert(s, item):
         item["time"],
         alert_id=row["id"],
     )
+    webhook_url = (s.get("webhook_url") or "").strip()
+    if webhook_url and severity(item["type"]) in ("Critical", "High"):
+        _fire_webhook_async(
+            webhook_url,
+            f"[SentinelIQ {severity(item['type'])}] {item['type']}",
+            f"Source: {item['src']} -> {item['dst']}:{item['dport']}\n{item['detail'] or 'Threat detected on your laptop.'}",
+        )
     return row["id"]
 
 
@@ -1483,15 +1494,33 @@ def _process_heartbeat(allow_legacy_service_key):
     now_str = now_iso()
     caller_ip = str(d.get("sensor_ip") or request.headers.get("X-Real-IP") or request.remote_addr or "").strip()[:64] or None
     gateway_ip = str(d.get("gateway_ip") or "").strip()[:64] or None
-    query("""INSERT INTO sensor_status(id,host,packets,uptime,last_seen,owner_user_id,sensor_id,sensor_ip,gateway_ip)
-             VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s)
+    raw_conns = d.get("connections")
+    conns_json = None
+    if isinstance(raw_conns, list):
+        clean_conns = []
+        for c in raw_conns[:40]:
+            if not isinstance(c, dict):
+                continue
+            clean_conns.append({
+                "process": str(c.get("process") or "Unknown")[:80],
+                "pid": int(c.get("pid") or 0),
+                "proto": str(c.get("proto") or "TCP")[:10],
+                "local_port": int(c.get("local_port") or 0),
+                "remote_ip": str(c.get("remote_ip") or "")[:64],
+                "remote_port": int(c.get("remote_port") or 0),
+                "status": str(c.get("status") or "")[:24],
+            })
+        conns_json = json.dumps(clean_conns)
+    query("""INSERT INTO sensor_status(id,host,packets,uptime,last_seen,owner_user_id,sensor_id,sensor_ip,gateway_ip,connections_json)
+             VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
              ON CONFLICT (owner_user_id) DO UPDATE SET
                host=EXCLUDED.host, packets=EXCLUDED.packets,
                uptime=EXCLUDED.uptime, last_seen=EXCLUDED.last_seen,
                sensor_id=EXCLUDED.sensor_id,
                sensor_ip=COALESCE(EXCLUDED.sensor_ip, sensor_status.sensor_ip),
-               gateway_ip=COALESCE(EXCLUDED.gateway_ip, sensor_status.gateway_ip)""",
-          (uid, str(d.get("host", ""))[:64], packets, uptime, now_ts, uid, sid, caller_ip, gateway_ip))
+               gateway_ip=COALESCE(EXCLUDED.gateway_ip, sensor_status.gateway_ip),
+               connections_json=COALESCE(%s, sensor_status.connections_json)""",
+          (uid, str(d.get("host", ""))[:64], packets, uptime, now_ts, uid, sid, caller_ip, gateway_ip, conns_json or "[]", conns_json))
     query("UPDATE sensors SET last_seen_at=%s WHERE id=%s", (now_str, sid))
     db().commit()
     return jsonify(ok=True, last_seen=now_ts)
@@ -1550,6 +1579,7 @@ def format_sensor_response(s_row, raw_key=None):
         "key_prefix": s_row["key_prefix"],
         "alert_email_level": s_row.get("alert_email_level") or "critical",
         "popup_alert_level": s_row.get("popup_alert_level") or "critical_high",
+        "webhook_url": s_row.get("webhook_url") or "",
         "created_at": s_row["created_at"],
     }
     if raw_key is not None:
@@ -1588,6 +1618,7 @@ def sensors_me():
     new_name = s_row["name"]
     new_level = s_row.get("alert_email_level") or "critical"
     new_popup_level = s_row.get("popup_alert_level") or "critical_high"
+    new_webhook_url = s_row.get("webhook_url") or ""
 
     if "name" in d:
         name = " ".join(str(d.get("name") or "").split()).strip()
@@ -1607,9 +1638,17 @@ def sensors_me():
             return jsonify(error="popup_alert_level must be critical, critical_high, or off"), 400
         new_popup_level = plv
 
+    if "webhook_url" in d:
+        wh = str(d.get("webhook_url") or "").strip()
+        if wh and not (wh.startswith("https://") or wh.startswith("http://")):
+            return jsonify(error="Webhook URL must start with https:// or http://"), 400
+        if len(wh) > 500:
+            return jsonify(error="Webhook URL is too long"), 400
+        new_webhook_url = wh
+
     updated = query(
-        "UPDATE sensors SET name=%s, alert_email_level=%s, popup_alert_level=%s WHERE id=%s AND owner_user_id=%s RETURNING *",
-        (new_name, new_level, new_popup_level, s_row["id"], uid)
+        "UPDATE sensors SET name=%s, alert_email_level=%s, popup_alert_level=%s, webhook_url=%s WHERE id=%s AND owner_user_id=%s RETURNING *",
+        (new_name, new_level, new_popup_level, new_webhook_url, s_row["id"], uid)
     ).fetchone()
     db().commit()
     return jsonify(format_sensor_response(dict(updated)))
@@ -2719,3 +2758,139 @@ def ip_intel(raw_ip):
         _IP_INTEL_CACHE.clear()
     _IP_INTEL_CACHE[ip_norm] = (now, result)
     return jsonify(result)
+
+
+# ---------- Instant Webhooks (Discord / Slack / Telegram) ----------
+def _send_webhook(webhook_url, title, message):
+    url = (webhook_url or "").strip()
+    if not url or not (url.startswith("https://") or url.startswith("http://")):
+        return False, "Invalid webhook URL"
+    text = f"**{title}**\n{message}" if "discord.com" in url.lower() else f"{title}\n{message}"
+    if "discord.com" in url.lower() or "discordapp.com" in url.lower():
+        payload = {"content": text}
+    elif "hooks.slack.com" in url.lower() or "api.telegram.org" in url.lower():
+        payload = {"text": text}
+    else:
+        payload = {"title": title, "message": message, "text": text}
+    try:
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json", "User-Agent": "SentinelIQ/1.0"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=4) as resp:
+            return 200 <= resp.status < 300, f"HTTP {resp.status}"
+    except Exception as e:
+        return False, str(e)
+
+
+def _fire_webhook_async(webhook_url, title, message):
+    threading.Thread(
+        target=_send_webhook,
+        args=(webhook_url, title, message),
+        daemon=True,
+    ).start()
+
+
+@app.post("/sensors/me/test-webhook")
+@auth_required()
+def test_sensor_webhook():
+    uid = current_uid()
+    d = request.get_json(silent=True) or {}
+    s_row, _ = get_or_create_user_sensor(uid)
+    wh = str(d.get("webhook_url") or s_row.get("webhook_url") or "").strip()
+    if not wh:
+        return jsonify(error="Please enter a Discord, Slack, or Telegram webhook URL first"), 400
+    ok, detail = _send_webhook(
+        wh,
+        "SentinelIQ Test Notification",
+        "Your Windows laptop intrusion alerts are now connected to this channel.",
+    )
+    if not ok:
+        return jsonify(error=f"Webhook test failed: {detail}"), 502
+    return jsonify(ok=True, detail=detail)
+
+
+# ---------- Custom Trusted IPs (Per-User Allowlist) ----------
+@app.get("/trusted-ips")
+@auth_required()
+def list_trusted_ips():
+    uid = current_uid()
+    rows = query(
+        "SELECT id, ip, label, created_at FROM allowlist WHERE owner_user_id=%s ORDER BY id DESC",
+        (uid,),
+    ).fetchall()
+    return jsonify(ips=[dict(r) for r in rows])
+
+
+@app.post("/trusted-ips")
+@auth_required()
+def add_trusted_ip():
+    uid = current_uid()
+    d = request.get_json(silent=True) or {}
+    raw_ip = str(d.get("ip") or "").strip()
+    label = str(d.get("label") or d.get("note") or "Trusted by user").strip()[:120]
+    try:
+        addr = ipaddress.ip_address(raw_ip)
+    except ValueError:
+        return jsonify(error="Please enter a valid IPv4 address"), 400
+    if not isinstance(addr, ipaddress.IPv4Address):
+        return jsonify(error="Only IPv4 addresses are supported"), 400
+    ip_norm = str(addr)
+
+    existing = query(
+        "SELECT id FROM allowlist WHERE owner_user_id=%s AND ip=%s",
+        (uid, ip_norm),
+    ).fetchone()
+    if not existing:
+        query(
+            "INSERT INTO allowlist(owner_user_id, ip, label, created_at) VALUES(%s, %s, %s, %s)",
+            (uid, ip_norm, label, now_iso()),
+        )
+    else:
+        query(
+            "UPDATE allowlist SET label=%s WHERE id=%s",
+            (label, existing["id"]),
+        )
+    # Automatically release any active block on a newly trusted IP
+    query(
+        """UPDATE blocked_ips SET status='unblocked', pending_action=NULL, resolved_by=%s, resolved_at=%s
+           WHERE owner_user_id=%s AND ip=%s AND status IN ('active', 'pending_apply', 'unblock_requested')""",
+        (g.user["username"], now_iso(), uid, ip_norm),
+    )
+    db().commit()
+    return jsonify(ok=True, ip=ip_norm, label=label), 201
+
+
+@app.delete("/trusted-ips/<path:raw_ip>")
+@auth_required()
+def remove_trusted_ip(raw_ip):
+    uid = current_uid()
+    ip_norm = (raw_ip or "").strip()
+    query("DELETE FROM allowlist WHERE owner_user_id=%s AND ip=%s", (uid, ip_norm))
+    db().commit()
+    return jsonify(ok=True)
+
+
+# ---------- Live Per-App Connections (GlassWire-style) ----------
+@app.get("/live-apps")
+@auth_required()
+def live_apps():
+    uid = current_uid()
+    r = query("SELECT host, last_seen, connections_json FROM sensor_status WHERE owner_user_id=%s", (uid,)).fetchone()
+    if not r:
+        return jsonify(online=False, host=None, last_seen=None, connections=[])
+    age = max(0, time.time() - float(r["last_seen"] or 0))
+    try:
+        conns = json.loads(r.get("connections_json") or "[]")
+        if not isinstance(conns, list):
+            conns = []
+    except Exception:
+        conns = []
+    return jsonify(
+        online=age < SENSOR_OFFLINE_SECONDS,
+        host=r.get("host"),
+        last_seen=r.get("last_seen"),
+        connections=conns,
+    )

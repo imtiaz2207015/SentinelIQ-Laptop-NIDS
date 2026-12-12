@@ -233,6 +233,45 @@ def queue_flush_loop():
             _queue_wakeup.clear()
 
 
+def collect_live_connections(limit=35):
+    """Collect active external per-app network connections for the Live Apps dashboard."""
+    if psutil is None:
+        return []
+    out = []
+    seen = set()
+    now = time.time()
+    try:
+        for conn in psutil.net_connections(kind="inet"):
+            if not conn.raddr or not conn.raddr.ip:
+                continue
+            rip = conn.raddr.ip
+            if rip in ("127.0.0.1", "::1", "0.0.0.0"):
+                continue
+            pid = conn.pid or 0
+            rport = conn.raddr.port or 0
+            lport = conn.laddr.port if conn.laddr else 0
+            proto = "UDP" if conn.type == socket.SOCK_DGRAM else "TCP"
+            dedup = (pid, rip, rport, proto)
+            if dedup in seen:
+                continue
+            seen.add(dedup)
+            pname = _get_proc_name(pid, now) if pid else "System"
+            out.append({
+                "process": pname or "System",
+                "pid": int(pid),
+                "proto": proto,
+                "local_port": int(lport),
+                "remote_ip": rip,
+                "remote_port": int(rport),
+                "status": str(conn.status or "ACTIVE"),
+            })
+            if len(out) >= limit:
+                break
+    except Exception:
+        return []
+    return out
+
+
 def heartbeat_loop():
     while True:
         try:
@@ -240,6 +279,7 @@ def heartbeat_loop():
                 "host": socket.gethostname(),
                 "packets": packet_count,
                 "uptime": int(time.time() - START_TIME),
+                "connections": collect_live_connections(),
             }
             req = urllib.request.Request(
                 HEARTBEAT_API,
@@ -251,7 +291,8 @@ def heartbeat_loop():
         except Exception:
             pass          # platform down: try again on next interval
         time.sleep(HEARTBEAT_INTERVAL)
-UDP_NOISE_PORTS = {53, 80, 123, 137, 138, 443, 1900, 3478, 5353, 5355, 19302}   # DNS, HTTP/3 QUIC, NTP, NetBIOS, SSDP, STUN/WebRTC, mDNS, LLMNR
+UDP_NOISE_PORTS = {53, 123, 137, 138, 1900, 5353, 5355}   # DNS, NTP, NetBIOS, SSDP, mDNS, LLMNR
+UDP_QUIC_WEBRTC_PORTS = {80, 443, 3478, 19302}              # HTTP/3 QUIC & STUN/WebRTC (UDP only)
 ML_MIN_CONF = float(os.environ.get("ML_MIN_CONF", "0.80"))   # ignore ML alerts below 80% confidence
 outbound_udp = {}        # (remote_ip, remote_port, local_port) -> last time we sent to it
 RESPONSE_WINDOW = 30     # seconds a UDP reply still counts as "expected"
@@ -978,7 +1019,8 @@ def process_packet(pkt):
             check_dos_syn_flood(src_ip, dst_ip)
             check_brute_force(src_ip, dst_ip, dport)
 
-    if UDP in pkt and not trusted and not response and sport not in UDP_NOISE_PORTS and dport not in UDP_NOISE_PORTS and not is_noise_dst(dst_ip):
+    udp_ignore = UDP_NOISE_PORTS | UDP_QUIC_WEBRTC_PORTS
+    if UDP in pkt and not trusted and not response and sport not in udp_ignore and dport not in udp_ignore and not is_noise_dst(dst_ip):
         check_port_scan(src_ip, dport)
         check_udp_flood(src_ip, dst_ip, dport)
 

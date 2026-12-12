@@ -74,6 +74,15 @@ export default function Settings() {
   const [installBusy, setInstallBusy] = useState(false);
   const [installMsg, setInstallMsg] = useState('');
   const [savingEmailLevel, setSavingEmailLevel] = useState(false);
+  const [webhookUrl, setWebhookUrl] = useState('');
+  const [webhookBusy, setWebhookBusy] = useState(false);
+  const [webhookTestMsg, setWebhookTestMsg] = useState('');
+  const [webhookErr, setWebhookErr] = useState('');
+  const [trustedIps, setTrustedIps] = useState([]);
+  const [newTrustIp, setNewTrustIp] = useState('');
+  const [newTrustLabel, setNewTrustLabel] = useState('');
+  const [trustBusy, setTrustBusy] = useState(false);
+  const [trustErr, setTrustErr] = useState('');
   const [notifSaved, setNotifSaved] = useState('');
   const [copiedField, setCopiedField] = useState('');
 
@@ -191,6 +200,7 @@ export default function Settings() {
         if (serialized !== lastJson) {
           lastJson = serialized;
           setSensor(d);
+          if (first) setWebhookUrl(d.webhook_url || '');
         }
         if (first) {
           setSensorLoading(false);
@@ -212,6 +222,16 @@ export default function Settings() {
       alive = false;
       clearInterval(id);
     };
+  }, [token]);
+
+  useEffect(() => {
+    let alive = true;
+    alertsApi('/trusted-ips', { token })
+      .then((d) => {
+        if (alive && d && Array.isArray(d.ips)) setTrustedIps(d.ips);
+      })
+      .catch(() => {});
+    return () => { alive = false; };
   }, [token]);
 
   useEffect(() => {
@@ -294,6 +314,84 @@ export default function Settings() {
       setSensorErr(e2.message || 'Could not update email alert level.');
     } finally {
       setSavingEmailLevel(false);
+    }
+  }
+
+  async function handleSaveWebhook(e) {
+    e.preventDefault();
+    setWebhookBusy(true);
+    setWebhookErr('');
+    setWebhookTestMsg('');
+    try {
+      const updated = await sensorsApi('/me', {
+        method: 'PUT',
+        token,
+        body: { webhook_url: webhookUrl.trim() },
+      });
+      setSensor(updated);
+      setWebhookUrl(updated.webhook_url || '');
+      flashSaved(setNotifSaved, notifTimerRef, 'Webhook saved');
+    } catch (e2) {
+      setWebhookErr(e2.message || 'Could not save webhook URL.');
+    } finally {
+      setWebhookBusy(false);
+    }
+  }
+
+  async function handleTestWebhook() {
+    setWebhookBusy(true);
+    setWebhookErr('');
+    setWebhookTestMsg('');
+    try {
+      await sensorsApi('/me/test-webhook', {
+        method: 'POST',
+        token,
+        body: { webhook_url: webhookUrl.trim() },
+      });
+      setWebhookTestMsg('Test notification sent! Check your channel.');
+    } catch (e2) {
+      setWebhookErr(e2.message || 'Webhook test failed.');
+    } finally {
+      setWebhookBusy(false);
+    }
+  }
+
+  async function handleAddTrustedIp(e) {
+    e.preventDefault();
+    const ip = newTrustIp.trim();
+    if (!ip) return;
+    setTrustBusy(true);
+    setTrustErr('');
+    try {
+      await alertsApi('/trusted-ips', {
+        method: 'POST',
+        token,
+        body: { ip, label: newTrustLabel.trim() || 'Trusted device' },
+      });
+      const list = await alertsApi('/trusted-ips', { token });
+      setTrustedIps(list?.ips || []);
+      setNewTrustIp('');
+      setNewTrustLabel('');
+    } catch (e2) {
+      setTrustErr(e2.message || 'Could not add trusted IP.');
+    } finally {
+      setTrustBusy(false);
+    }
+  }
+
+  async function handleRemoveTrustedIp(ip) {
+    setTrustBusy(true);
+    setTrustErr('');
+    try {
+      await alertsApi(`/trusted-ips/${encodeURIComponent(ip)}`, {
+        method: 'DELETE',
+        token,
+      });
+      setTrustedIps((prev) => prev.filter((item) => item.ip !== ip));
+    } catch (e2) {
+      setTrustErr(e2.message || 'Could not remove trusted IP.');
+    } finally {
+      setTrustBusy(false);
     }
   }
 
@@ -647,6 +745,52 @@ export default function Settings() {
               <option value="off">Off</option>
             </select>
           </div>
+
+          <form className="card st-prot-card" style={{ marginTop: 12 }} onSubmit={handleSaveWebhook}>
+            <div className="st-tile-head" style={{ marginBottom: 10 }}>
+              <label htmlFor="sensor-webhook-url" className="st-tile-title">
+                Instant Webhook (Discord / Slack / Telegram)
+              </label>
+              <p className="st-tile-sub">
+                Receive High &amp; Critical laptop intrusion alerts immediately in Discord, Slack, or Telegram.
+              </p>
+            </div>
+            {webhookErr && (
+              <div className="help-banner err" role="alert" style={{ marginBottom: 10 }}>
+                <span>!</span>
+                <span>{webhookErr}</span>
+              </div>
+            )}
+            {webhookTestMsg && (
+              <div className="help-banner ok" role="status" style={{ marginBottom: 10 }}>
+                <span>✓</span>
+                <span>{webhookTestMsg}</span>
+              </div>
+            )}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <input
+                id="sensor-webhook-url"
+                type="url"
+                className="input mono"
+                style={{ flex: '1 1 280px' }}
+                placeholder="https://discord.com/api/webhooks/... or Slack / Telegram URL"
+                value={webhookUrl}
+                onChange={(e) => setWebhookUrl(e.target.value)}
+                disabled={webhookBusy}
+              />
+              <button type="submit" className="btn sm" disabled={webhookBusy}>
+                Save
+              </button>
+              <button
+                type="button"
+                className="btn ghost sm"
+                disabled={webhookBusy || !webhookUrl.trim()}
+                onClick={handleTestWebhook}
+              >
+                Test
+              </button>
+            </div>
+          </form>
         </section>
 
       {/* Section 3: Protection */}
@@ -715,6 +859,84 @@ export default function Settings() {
                 <p className="st-prot-manual-line" style={{ padding: 0 }}>
                   Automatic blocking is paused. Block suspicious IPs manually from Alerts.
                 </p>
+              </div>
+            )}
+          </div>
+        </section>
+
+      {/* Section 3b: Trusted IPs (Allowlist) */}
+      <section className="st-sec" aria-label="Trusted IP allowlist">
+          <div className="st-sec-head-row">
+            <h3 className="st-sec-title">Trusted IPs (Allowlist)</h3>
+            <span className="badge mono">{trustedIps.length} trusted</span>
+          </div>
+
+          <div className="card st-prot-card">
+            <p className="st-tile-sub" style={{ marginBottom: 12 }}>
+              Trusted IPs are never auto-blocked by Windows Defender Firewall.
+            </p>
+            {trustErr && (
+              <div className="help-banner err" role="alert" style={{ marginBottom: 10 }}>
+                <span>!</span>
+                <span>{trustErr}</span>
+              </div>
+            )}
+            <form onSubmit={handleAddTrustedIp} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+              <input
+                type="text"
+                className="input mono"
+                style={{ flex: '1 1 160px' }}
+                placeholder="IPv4 (e.g. 192.168.0.50)"
+                value={newTrustIp}
+                onChange={(e) => setNewTrustIp(e.target.value)}
+                disabled={trustBusy}
+              />
+              <input
+                type="text"
+                className="input"
+                style={{ flex: '1 1 180px' }}
+                placeholder="Note (e.g. My phone / Office server)"
+                value={newTrustLabel}
+                onChange={(e) => setNewTrustLabel(e.target.value)}
+                disabled={trustBusy}
+              />
+              <button type="submit" className="btn sm" disabled={trustBusy || !newTrustIp.trim()}>
+                Add Trusted IP
+              </button>
+            </form>
+            {trustedIps.length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {trustedIps.map((item) => (
+                  <div
+                    key={item.ip}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                      padding: '8px 10px',
+                      borderRadius: 8,
+                      background: 'var(--bg-2, rgba(255,255,255,0.03))',
+                    }}
+                  >
+                    <div>
+                      <strong className="mono" style={{ fontSize: 13 }}>{item.ip}</strong>
+                      {item.label && (
+                        <span style={{ marginLeft: 8, fontSize: 12, color: 'var(--text-2)' }}>
+                          {item.label}
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      className="btn ghost sm"
+                      disabled={trustBusy}
+                      onClick={() => handleRemoveTrustedIp(item.ip)}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
               </div>
             )}
           </div>

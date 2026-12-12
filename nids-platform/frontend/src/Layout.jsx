@@ -18,6 +18,7 @@ const navGroups = [
       { to: '/', label: 'Dashboard', icon: 'M3 12l9-9 9 9M5 10v10h14V10' },
       { to: '/alerts', label: 'Alerts', icon: 'M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0' },
       { to: '/blocked', label: 'Blocked IPs', icon: 'M12 2L4 5.5v6c0 5.3 3.4 9.9 8 11.5 4.6-1.6 8-6.2 8-11.5v-6L12 2z' },
+      { to: '/apps', label: 'Live Apps', icon: 'M4 6h16M4 12h16M4 18h10' },
     ],
   },
   {

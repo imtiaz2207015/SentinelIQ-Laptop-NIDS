@@ -189,6 +189,7 @@ function AlertDetailsModal({
   const [showAllRelated, setShowAllRelated] = useState(false);
   const [blockState, setBlockState] = useState('idle'); // 'idle' | 'loading' | 'success' | 'error'
   const [blockErr, setBlockErr] = useState('');
+  const [trustState, setTrustState] = useState('idle'); // 'idle' | 'loading' | 'done'
   const [unblockBusy, setUnblockBusy] = useState(false);
 
   const a = group.primary;
@@ -209,6 +210,7 @@ function AlertDetailsModal({
   useEffect(() => {
     setBlockState('idle');
     setBlockErr('');
+    setTrustState('idle');
     setUnblockBusy(false);
   }, [a.id]);
   const sev = severity(a.type);
@@ -504,6 +506,34 @@ function AlertDetailsModal({
 
         {/* 8. Actions row */}
         <div className="ad-actions">
+          {!isViewer && a.src && a.src !== '-' && (
+            <button
+              type="button"
+              className="btn ghost"
+              disabled={trustState === 'loading' || trustState === 'done'}
+              onClick={async () => {
+                setTrustState('loading');
+                setBlockErr('');
+                try {
+                  await alertsApi('/trusted-ips', {
+                    method: 'POST',
+                    token,
+                    body: { ip: a.src, label: `Trusted from Alert #${a.id}` },
+                  });
+                  setTrustState('done');
+                } catch (e) {
+                  setTrustState('idle');
+                  setBlockErr(e.message || 'Could not trust this IP.');
+                }
+              }}
+            >
+              {trustState === 'loading'
+                ? 'Trusting...'
+                : trustState === 'done'
+                  ? 'Trusted ✓'
+                  : 'Trust IP'}
+            </button>
+          )}
           {a.src && a.src !== '-' && (
             activeBlock ? (
               <button

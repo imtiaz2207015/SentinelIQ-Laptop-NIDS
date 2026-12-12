@@ -9,6 +9,7 @@ import ResetPassword from './pages/ResetPassword';
 import Dashboard from './pages/Dashboard';
 import Alerts from './pages/Alerts';
 import BlockedIps from './pages/BlockedIps';
+import LiveApps from './pages/LiveApps';
 import Analytics from './pages/Analytics';
 import Assistant from './pages/Assistant';
 import SecurityChat from './pages/SecurityChat';
@@ -45,6 +46,7 @@ export default function App() {
             <Route path="/" element={<Dashboard />} />
             <Route path="/alerts" element={<Alerts />} />
             <Route path="/blocked" element={<BlockedIps />} />
+            <Route path="/apps" element={<LiveApps />} />
             <Route path="/analytics" element={<Analytics />} />
             <Route path="/assistant" element={<Assistant />} />
             <Route path="/chat" element={<SecurityChat />} />
