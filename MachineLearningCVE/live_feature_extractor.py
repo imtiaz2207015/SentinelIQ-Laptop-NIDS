@@ -272,6 +272,15 @@ def collect_live_connections(limit=35):
     return out
 
 
+def _primary_local_ip():
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("8.8.8.8", 80))
+            return s.getsockname()[0]
+    except Exception:
+        return ""
+
+
 def heartbeat_loop():
     while True:
         try:
@@ -279,6 +288,7 @@ def heartbeat_loop():
                 "host": socket.gethostname(),
                 "packets": packet_count,
                 "uptime": int(time.time() - START_TIME),
+                "sensor_ip": _primary_local_ip(),
                 "connections": collect_live_connections(),
             }
             req = urllib.request.Request(
@@ -420,9 +430,9 @@ def resolve_local_process(src_ip, dst_ip, dport):
 
 
 # ---------------- DNS Tunneling / Suspicious Domain Detection ----------------
-DNS_TUNNEL_LABEL_LEN = 50       # single subdomain label >= 50 chars
-DNS_TUNNEL_MIN_SUB_LEN = 28     # subdomain length threshold for entropy check
-DNS_TUNNEL_ENTROPY = 3.85       # Shannon entropy threshold (bits/char)
+DNS_TUNNEL_LABEL_LEN = 54       # single subdomain label >= 54 chars
+DNS_TUNNEL_MIN_SUB_LEN = 36     # subdomain length threshold for entropy check
+DNS_TUNNEL_ENTROPY = 4.35       # Shannon entropy threshold (bits/char) — catches base64/hex tunnels, avoids English hostnames
 DNS_BURST_WINDOW = 30           # seconds
 DNS_BURST_UNIQUE_SUBS = 45      # unique subdomains under one base domain in 30s
 DNS_ALLOW_SUFFIXES = (
@@ -435,12 +445,37 @@ DNS_ALLOW_SUFFIXES = (
     ".akamaiedge.net",
     ".akamaihd.net",
     ".googleusercontent.com",
+    ".google.com",
+    ".googleapis.com",
+    ".gstatic.com",
+    ".gvt1.com",
     ".1e100.net",
+    ".run.app",
+    ".youtube.com",
+    ".ytimg.com",
     ".microsoft.com",
+    ".windows.net",
     ".windowsupdate.com",
+    ".sharepoint.com",
+    ".office.com",
+    ".office365.com",
+    ".live.com",
+    ".msedge.net",
     ".azureedge.net",
+    ".github.com",
+    ".githubusercontent.com",
+    ".cloudflare.com",
     ".fbcdn.net",
+    ".facebook.com",
+    ".instagram.com",
+    ".whatsapp.net",
     ".icloud.com",
+    ".apple.com",
+    ".discord.com",
+    ".discordapp.com",
+    ".spotify.com",
+    ".anthropic.com",
+    ".openai.com",
 )
 dns_sub_tracker = defaultdict(list)  # (src_ip, base_domain) -> [(sub, ts), ...]
 dns_already_flagged = set()
