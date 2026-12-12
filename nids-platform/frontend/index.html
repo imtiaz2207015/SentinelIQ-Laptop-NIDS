@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#0e1114" />
+  <title>SentinelIQ</title>
+  <script>
+    (function () {
+      var pref = 'system';
+      try {
+        var saved = localStorage.getItem('nids-theme');
+        if (saved === 'dark' || saved === 'light' || saved === 'system') {
+          pref = saved;
+        } else {
+          var legacy = localStorage.getItem('theme');
+          if (legacy === 'dark' || legacy === 'light') {
+            pref = legacy;
+            localStorage.setItem('nids-theme', pref);
+          }
+        }
+      } catch (e) { }
+      var resolved = pref;
+      if (pref === 'system') {
+        try {
+          resolved =
+            window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light';
+        } catch (e) {
+          resolved = 'dark';
+        }
+      }
+      document.documentElement.setAttribute('data-theme', resolved);
+      document.documentElement.style.colorScheme = resolved;
+      var tc = document.querySelector('meta[name="theme-color"]');
+      if (tc) tc.setAttribute('content', resolved === 'light' ? '#f1f5f9' : '#0e1114');
+    })();
+  </script>
+</head>
+
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.jsx"></script>
+</body>
+
+</html>

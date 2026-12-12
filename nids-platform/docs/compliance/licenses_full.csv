@@ -1,0 +1,210 @@
+Ecosystem,Group,Name,Version,License,Direct_or_Transitive,Purpose,License_Source
+Python,Backend (Python),Flask,3.1.3,BSD-3-Clause,Direct,"HTTP web framework for auth, alert, and analytics microservices",docker exec nids-platform-alert-1 importlib.metadata (License-Expression)
+Python,Backend (Python),PyJWT,2.15.1,MIT,Direct,JWT signing and verification for API authentication,docker exec nids-platform-auth-1 importlib.metadata (License-Expression)
+Python,Backend (Python),gunicorn,27.0.1,MIT,Direct,WSGI HTTP production server for Flask microservices,docker exec nids-platform-alert-1 importlib.metadata (License-Expression)
+Python,Backend (Python),psycopg2-binary,2.9.13,LGPL with exceptions (LGPL-3.0-or-later WITH OpenSSL exception),Direct,"PostgreSQL database adapter for auth, alert, and analytics services",docker exec nids-platform-alert-1 importlib.metadata (License + Classifier)
+Python,Backend (Python),google-auth,2.63.1,Apache-2.0,Direct,Google OAuth2 ID token verification in auth-service,docker exec nids-platform-auth-1 importlib.metadata (License + Classifier)
+Python,Backend (Python),requests,2.34.2,Apache-2.0,Direct,HTTP client for LLM API calls (Groq/Anthropic) and service requests,docker exec nids-platform-alert-1 importlib.metadata (License + Classifier)
+Python,Backend (Python),reportlab,5.1.0,BSD,Direct,PDF incident/analytics report generation in analytics-service,docker exec nids-platform-analytics-1 importlib.metadata (License + Classifier)
+Python,Backend (Python),tzdata,2026.6,Apache-2.0,Direct,IANA timezone database for Asia/Dhaka timestamp formatting,docker exec nids-platform-analytics-1 importlib.metadata (License)
+Python,Backend (Python),pytest,9.2.0,MIT,Direct (test),Automated unit and integration test runner,~/nids-venv importlib.metadata (License-Expression)
+Python,ML/Data,scikit-learn,1.9.1,BSD-3-Clause,Direct,Random Forest intrusion detection inference (23-feature live sensor),docker exec nids-platform-alert-1 importlib.metadata (License-Expression)
+Python,ML/Data,shap,0.54.1,MIT,Direct,TreeSHAP explainability for ML intrusion alerts,docker exec nids-platform-alert-1 importlib.metadata (License + Classifier)
+Python,ML/Data,joblib,1.6.0,BSD-3-Clause,Direct,Loading serialized scikit-learn model artifacts (.pkl),docker exec nids-platform-alert-1 importlib.metadata (License-Expression)
+Python,ML/Data,numpy,2.5.5,BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0,Direct,Numerical feature vector arrays for ML inference and SHAP,docker exec nids-platform-alert-1 importlib.metadata (License-Expression)
+Python,Security Tools,scapy,2.8.0,GPL-2.0-only,Direct,Live packet sniffing and flow feature extraction in sensor container,~/nids-venv importlib.metadata (License-Expression); Dockerfile.sensor
+Python,Backend (Python),blinker,1.9.0,MIT,Transitive,Signal dispatching (dependency of Flask),docker exec nids-platform-alert-1 importlib.metadata (Classifier)
+Python,Backend (Python),certifi,2026.11.20,MPL-2.0,Transitive,Mozilla CA certificate bundle (dependency of requests),docker exec nids-platform-alert-1 importlib.metadata (License + Classifier)
+Python,Backend (Python),cffi,2.1.1,MIT-0,Transitive,C Foreign Function Interface (dependency of cryptography),docker exec nids-platform-auth-1 importlib.metadata (License-Expression)
+Python,Backend (Python),charset-normalizer,3.5.3,MIT,Transitive,Character encoding detection (dependency of requests/reportlab),docker exec nids-platform-alert-1 importlib.metadata (License)
+Python,Backend (Python),click,8.5.1,BSD-3-Clause,Transitive,CLI utilities (dependency of Flask),docker exec nids-platform-alert-1 importlib.metadata (License-Expression)
+Python,ML/Data,cloudpickle,3.1.3,BSD-3-Clause,Transitive,Serialization support (dependency of shap),docker exec nids-platform-alert-1 importlib.metadata (License-Expression)
+Python,Backend (Python),colorama,0.4.6,BSD,Transitive (test),Cross-platform terminal colors on Windows (dependency of pytest),~/nids-venv / .venv-test importlib.metadata (Classifier)
+Python,Backend (Python),cryptography,50.0.2,Apache-2.0 OR BSD-3-Clause,Transitive,Cryptographic primitives (dependency of google-auth/PyJWT),docker exec nids-platform-auth-1 importlib.metadata (License-Expression)
+Python,Backend (Python),idna,3.20,BSD-3-Clause,Transitive,Internationalized Domain Names (dependency of requests),docker exec nids-platform-alert-1 importlib.metadata (License-Expression)
+Python,Backend (Python),iniconfig,2.3.1,MIT,Transitive (test),INI config parser (dependency of pytest),~/nids-venv importlib.metadata (License-Expression)
+Python,Backend (Python),itsdangerous,2.2.0,BSD,Transitive,Cryptographic signing for sessions (dependency of Flask),docker exec nids-platform-alert-1 importlib.metadata (Classifier)
+Python,Backend (Python),Jinja2,3.1.6,BSD,Transitive,Template engine (dependency of Flask),docker exec nids-platform-alert-1 importlib.metadata (Classifier)
+Python,Backend (Python),MarkupSafe,3.0.4,BSD-3-Clause,Transitive,HTML/XML escaping (dependency of Jinja2),docker exec nids-platform-alert-1 importlib.metadata (License-Expression)
+Python,ML/Data,narwhals,2.29.0,MIT,Transitive,DataFrame compatibility layer (dependency of shap/pandas ecosystem),docker exec nids-platform-alert-1 importlib.metadata (License-Expression)
+Python,ML/Data,packaging,26.4,Apache-2.0 OR BSD-2-Clause,Transitive,Version parsing utilities (dependency of shap/pytest),docker exec nids-platform-alert-1 importlib.metadata (License-Expression)
+Python,ML/Data,pandas,3.1.2,BSD-3-Clause,Transitive,Tabular data structures (dependency of shap; also used in offline ML training),~/nids-venv importlib.metadata (License-Expression)
+Python,Backend (Python),pillow,13.0.0,MIT-CMU,Transitive,Image processing for PDF generation (dependency of reportlab),docker exec nids-platform-analytics-1 importlib.metadata (License-Expression)
+Python,Backend (Python),pip,25.0.1,MIT,Transitive (runtime),Python package installer bundled in base image,docker exec nids-platform-alert-1 importlib.metadata (License + Classifier)
+Python,Backend (Python),pluggy,1.6.0,MIT,Transitive (test),Plugin management (dependency of pytest),~/nids-venv importlib.metadata (License + Classifier)
+Python,Backend (Python),pyasn1,0.6.5,BSD-2-Clause,Transitive,ASN.1 types and codecs (dependency of google-auth),docker exec nids-platform-auth-1 importlib.metadata (License)
+Python,Backend (Python),pyasn1_modules,0.4.2,BSD,Transitive,ASN.1 protocol modules (dependency of google-auth),docker exec nids-platform-auth-1 importlib.metadata (License + Classifier)
+Python,Backend (Python),pycparser,3.12,BSD-3-Clause,Transitive,C parser in Python (dependency of cffi),docker exec nids-platform-auth-1 importlib.metadata (License-Expression)
+Python,Backend (Python),Pygments,2.21.0,BSD-2-Clause,Transitive (test),Syntax highlighter for tracebacks (dependency of pytest),~/nids-venv importlib.metadata (License-Expression)
+Python,ML/Data,python-dateutil,4.0.0,BSD-3-Clause,Transitive,Date parsing utilities (dependency of pandas),docker exec nids-platform-alert-1 importlib.metadata (License-Expression)
+Python,ML/Data,scipy,1.18.1,BSD-3-Clause (wheels bundle libgfortran under GPL-3.0-or-later WITH GCC-exception-3.1),Transitive,Scientific computing routines (dependency of scikit-learn and shap),docker exec nids-platform-alert-1 importlib.metadata (License + Classifier)
+Python,ML/Data,slicer,0.0.8,MIT,Transitive,Tensor/data slicing helper (dependency of shap),docker exec nids-platform-alert-1 importlib.metadata (Classifier)
+Python,ML/Data,threadpoolctl,3.8.0,BSD-3-Clause,Transitive,BLAS/OpenMP threadpool control (dependency of scikit-learn),docker exec nids-platform-alert-1 importlib.metadata (License-Expression)
+Python,ML/Data,tqdm,4.70.1,MPL-2.0 AND MIT,Transitive,Progress bar utility (dependency of shap),docker exec nids-platform-alert-1 importlib.metadata (License)
+Python,Backend (Python),urllib3,2.8.0,MIT,Transitive,HTTP connection pooling (dependency of requests),docker exec nids-platform-alert-1 importlib.metadata (License-Expression)
+Python,Backend (Python),Werkzeug,3.1.9,BSD-3-Clause,Transitive,WSGI utility library (dependency of Flask),docker exec nids-platform-alert-1 importlib.metadata (License-Expression)
+Node,Frontend (Node),@babel/code-frame,7.29.7,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@babel\code-frame\package.json
+Node,Frontend (Node),@babel/compat-data,7.29.7,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@babel\compat-data\package.json
+Node,Frontend (Node),@babel/core,7.29.7,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@babel\core\package.json
+Node,Frontend (Node),@babel/generator,7.29.8,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@babel\generator\package.json
+Node,Frontend (Node),@babel/helper-compilation-targets,7.29.7,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@babel\helper-compilation-targets\package.json
+Node,Frontend (Node),@babel/helper-globals,7.29.7,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@babel\helper-globals\package.json
+Node,Frontend (Node),@babel/helper-module-imports,7.29.7,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@babel\helper-module-imports\package.json
+Node,Frontend (Node),@babel/helper-module-transforms,7.29.7,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@babel\helper-module-transforms\package.json
+Node,Frontend (Node),@babel/helper-string-parser,7.29.7,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@babel\helper-string-parser\package.json
+Node,Frontend (Node),@babel/helper-validator-identifier,7.29.7,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@babel\helper-validator-identifier\package.json
+Node,Frontend (Node),@babel/helper-validator-option,7.29.7,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@babel\helper-validator-option\package.json
+Node,Frontend (Node),@babel/helpers,7.29.7,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@babel\helpers\package.json
+Node,Frontend (Node),@babel/parser,7.29.9,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@babel\parser\package.json
+Node,Frontend (Node),@babel/template,7.29.7,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@babel\template\package.json
+Node,Frontend (Node),@babel/traverse,7.29.8,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@babel\traverse\package.json
+Node,Frontend (Node),@babel/types,7.29.8,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@babel\types\package.json
+Node,Frontend (Node),@cacheable/memory,2.2.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@cacheable\memory\package.json
+Node,Frontend (Node),@cacheable/utils,2.5.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@cacheable\utils\package.json
+Node,Frontend (Node),@eslint-community/eslint-utils,4.10.1,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@eslint-community\eslint-utils\package.json
+Node,Frontend (Node),@eslint-community/regexpp,4.12.2,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@eslint-community\regexpp\package.json
+Node,Frontend (Node),@eslint/config-array,0.23.6,Apache-2.0,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@eslint\config-array\package.json
+Node,Frontend (Node),@eslint/config-helpers,0.7.0,Apache-2.0,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@eslint\config-helpers\package.json
+Node,Frontend (Node),@eslint/core,1.2.1,Apache-2.0,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@eslint\core\package.json
+Node,Frontend (Node),@eslint/js,10.0.1,MIT,Direct (dev),Official ESLint JavaScript rule configurations,frontend\node_modules\@eslint\js\package.json
+Node,Frontend (Node),@eslint/object-schema,3.0.5,Apache-2.0,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@eslint\object-schema\package.json
+Node,Frontend (Node),@eslint/plugin-kit,0.7.3,Apache-2.0,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@eslint\plugin-kit\package.json
+Node,Fonts,@fontsource/poppins,5.3.0,OFL-1.1,Direct,Self-hosted Poppins UI typeface,frontend\node_modules\@fontsource\poppins\package.json
+Node,Frontend (Node),@humanfs/core,0.19.2,Apache-2.0,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@humanfs\core\package.json
+Node,Frontend (Node),@humanfs/node,0.16.8,Apache-2.0,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@humanfs\node\package.json
+Node,Frontend (Node),@humanfs/types,0.15.0,Apache-2.0,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@humanfs\types\package.json
+Node,Frontend (Node),@humanwhocodes/module-importer,1.0.1,Apache-2.0,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@humanwhocodes\module-importer\package.json
+Node,Frontend (Node),@humanwhocodes/retry,0.4.3,Apache-2.0,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@humanwhocodes\retry\package.json
+Node,Frontend (Node),@isaacs/nonrecursive-glob-match,1.1.0,BlueOak-1.0.0,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@isaacs\nonrecursive-glob-match\package.json
+Node,Frontend (Node),@jridgewell/gen-mapping,0.3.13,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@jridgewell\gen-mapping\package.json
+Node,Frontend (Node),@jridgewell/remapping,2.3.5,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@jridgewell\remapping\package.json
+Node,Frontend (Node),@jridgewell/resolve-uri,3.1.2,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@jridgewell\resolve-uri\package.json
+Node,Frontend (Node),@jridgewell/sourcemap-codec,1.6.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@jridgewell\sourcemap-codec\package.json
+Node,Frontend (Node),@jridgewell/trace-mapping,0.3.31,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@jridgewell\trace-mapping\package.json
+Node,Frontend (Node),@keyv/bigmap,1.3.1,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@keyv\bigmap\package.json
+Node,Frontend (Node),@keyv/serialize,1.1.1,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@keyv\serialize\package.json
+Node,Frontend (Node),@oxc-project/types,0.156.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@oxc-project\types\package.json
+Node,Frontend (Node),@rolldown/binding-win32-x64-msvc,1.2.19,MIT,Transitive,Transitive frontend build/runtime dependency (from an earlier Windows build snapshot; not present on the Ubuntu host),frontend\node_modules\@rolldown\binding-win32-x64-msvc\package.json
+Node,Frontend (Node),@rolldown/pluginutils,1.0.1,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@rolldown\pluginutils\package.json
+Node,Frontend (Node),@types/esrecurse,4.3.1,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@types\esrecurse\package.json
+Node,Frontend (Node),@types/estree,1.0.9,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@types\estree\package.json
+Node,Frontend (Node),@types/json-schema,7.0.15,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@types\json-schema\package.json
+Node,Frontend (Node),@types/react,19.3.0,MIT,Direct (dev),TypeScript type definitions for React (IDE/tooling),frontend\node_modules\@types\react\package.json
+Node,Frontend (Node),@types/react-dom,19.3.0,MIT,Direct (dev),TypeScript type definitions for React DOM (IDE/tooling),frontend\node_modules\@types\react-dom\package.json
+Node,Frontend (Node),@vitejs/plugin-react,6.1.1,MIT,Direct (dev),React Fast Refresh and JSX transform plugin for Vite,frontend\node_modules\@vitejs\plugin-react\package.json
+Node,Frontend (Node),acorn,8.18.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\acorn\package.json
+Node,Frontend (Node),acorn-jsx,5.3.2,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\acorn-jsx\package.json
+Node,Frontend (Node),ajv,6.15.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\ajv\package.json
+Node,Frontend (Node),balanced-match,4.0.4,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\balanced-match\package.json
+Node,Frontend (Node),baseline-browser-mapping,2.11.27,Apache-2.0,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\baseline-browser-mapping\package.json
+Node,Frontend (Node),brace-expansion,5.1.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\brace-expansion\package.json
+Node,Frontend (Node),browserslist,4.29.3,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\browserslist\package.json
+Node,Frontend (Node),cacheable,2.5.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\cacheable\package.json
+Node,Frontend (Node),caniuse-lite,1.0.30001814,CC-BY-4.0,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\caniuse-lite\package.json
+Node,Frontend (Node),convert-source-map,2.0.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\convert-source-map\package.json
+Node,Frontend (Node),cookie,1.1.1,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\cookie\package.json
+Node,Frontend (Node),cross-spawn,7.0.6,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\cross-spawn\package.json
+Node,Frontend (Node),csstype,3.2.3,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\csstype\package.json
+Node,Frontend (Node),debug,4.4.3,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\debug\package.json
+Node,Frontend (Node),deep-is,0.1.4,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\deep-is\package.json
+Node,Frontend (Node),detect-libc,2.1.2,Apache-2.0,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\detect-libc\package.json
+Node,Frontend (Node),electron-to-chromium,1.5.444,ISC,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\electron-to-chromium\package.json
+Node,Frontend (Node),escalade,3.2.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\escalade\package.json
+Node,Frontend (Node),escape-string-regexp,4.0.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\escape-string-regexp\package.json
+Node,Frontend (Node),eslint,10.15.0,MIT,Direct (dev),JavaScript/JSX static linter,frontend\node_modules\eslint\package.json
+Node,Frontend (Node),eslint-plugin-react-hooks,7.1.1,MIT,Direct (dev),ESLint rules for React Hooks,frontend\node_modules\eslint-plugin-react-hooks\package.json
+Node,Frontend (Node),eslint-plugin-react-refresh,0.5.7,MIT,Direct (dev),ESLint rule for Vite React Fast Refresh,frontend\node_modules\eslint-plugin-react-refresh\package.json
+Node,Frontend (Node),eslint-scope,9.1.2,BSD-2-Clause,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\eslint-scope\package.json
+Node,Frontend (Node),eslint-visitor-keys,3.4.3,Apache-2.0,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\@eslint-community\eslint-utils\node_modules\eslint-visitor-keys\package.json
+Node,Frontend (Node),eslint-visitor-keys,5.0.1,Apache-2.0,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\eslint-visitor-keys\package.json
+Node,Frontend (Node),espree,11.2.0,BSD-2-Clause,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\espree\package.json
+Node,Frontend (Node),esquery,1.7.0,BSD-3-Clause,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\esquery\package.json
+Node,Frontend (Node),esrecurse,4.3.0,BSD-2-Clause,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\esrecurse\package.json
+Node,Frontend (Node),estraverse,5.3.0,BSD-2-Clause,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\estraverse\package.json
+Node,Frontend (Node),esutils,2.0.3,BSD-2-Clause,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\esutils\package.json
+Node,Frontend (Node),fast-deep-equal,3.1.3,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\fast-deep-equal\package.json
+Node,Frontend (Node),fast-json-stable-stringify,2.1.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\fast-json-stable-stringify\package.json
+Node,Frontend (Node),fast-levenshtein,2.0.6,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\fast-levenshtein\package.json
+Node,Frontend (Node),fdir,6.5.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\fdir\package.json
+Node,Frontend (Node),file-entry-cache,11.1.5,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\file-entry-cache\package.json
+Node,Frontend (Node),find-up,5.0.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\find-up\package.json
+Node,Frontend (Node),flat-cache,6.1.23,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\flat-cache\package.json
+Node,Frontend (Node),flatted,3.4.4,ISC,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\flatted\package.json
+Node,Frontend (Node),gensync,1.0.0-beta.2,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\gensync\package.json
+Node,Frontend (Node),glob-parent,6.0.2,ISC,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\glob-parent\package.json
+Node,Frontend (Node),globals,17.13.0,MIT,Direct (dev),Global identifier definitions for ESLint,frontend\node_modules\globals\package.json
+Node,Frontend (Node),hashery,1.5.1,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\hashery\package.json
+Node,Frontend (Node),hermes-estree,0.25.1,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\hermes-estree\package.json
+Node,Frontend (Node),hermes-parser,0.25.1,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\hermes-parser\package.json
+Node,Frontend (Node),hookified,1.15.1,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\hookified\package.json
+Node,Frontend (Node),hookified,2.2.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\qified\node_modules\hookified\package.json
+Node,Frontend (Node),ignore,5.3.2,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\ignore\package.json
+Node,Frontend (Node),imurmurhash,0.1.4,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\imurmurhash\package.json
+Node,Frontend (Node),is-extglob,2.1.1,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\is-extglob\package.json
+Node,Frontend (Node),is-glob,4.0.3,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\is-glob\package.json
+Node,Frontend (Node),isexe,2.0.0,ISC,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\isexe\package.json
+Node,Frontend (Node),js-tokens,4.0.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\js-tokens\package.json
+Node,Frontend (Node),jsesc,3.1.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\jsesc\package.json
+Node,Frontend (Node),json-schema-traverse,0.4.1,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\json-schema-traverse\package.json
+Node,Frontend (Node),json-stable-stringify-without-jsonify,1.0.1,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\json-stable-stringify-without-jsonify\package.json
+Node,Frontend (Node),json5,2.2.3,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\json5\package.json
+Node,Frontend (Node),keyv,5.6.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\keyv\package.json
+Node,Frontend (Node),levn,0.4.1,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\levn\package.json
+Node,Frontend (Node),lightningcss,1.33.0,MPL-2.0,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\lightningcss\package.json
+Node,Frontend (Node),lightningcss-win32-x64-msvc,1.33.0,MPL-2.0,Transitive,Transitive frontend build/runtime dependency (from an earlier Windows build snapshot; not present on the Ubuntu host),frontend\node_modules\lightningcss-win32-x64-msvc\package.json
+Node,Frontend (Node),locate-path,6.0.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\locate-path\package.json
+Node,Frontend (Node),lru-cache,5.1.1,ISC,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\lru-cache\package.json
+Node,Frontend (Node),minimatch,11.0.9,BlueOak-1.0.0,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\minimatch\package.json
+Node,Frontend (Node),ms,2.1.3,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\ms\package.json
+Node,Frontend (Node),nanoid,3.3.20,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\nanoid\package.json
+Node,Frontend (Node),natural-compare,1.4.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\natural-compare\package.json
+Node,Frontend (Node),node-releases,2.0.57,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\node-releases\package.json
+Node,Frontend (Node),optionator,0.9.4,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\optionator\package.json
+Node,Frontend (Node),p-limit,3.1.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\p-limit\package.json
+Node,Frontend (Node),p-locate,5.0.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\p-locate\package.json
+Node,Frontend (Node),path-exists,4.0.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\path-exists\package.json
+Node,Frontend (Node),path-key,3.1.1,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\path-key\package.json
+Node,Frontend (Node),picocolors,1.1.1,ISC,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\picocolors\package.json
+Node,Frontend (Node),picomatch,4.0.7,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\picomatch\package.json
+Node,Frontend (Node),postcss,8.5.33,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\postcss\package.json
+Node,Frontend (Node),prelude-ls,1.2.1,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\prelude-ls\package.json
+Node,Frontend (Node),punycode,2.3.1,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\punycode\package.json
+Node,Frontend (Node),qified,0.10.1,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\qified\package.json
+Node,Frontend (Node),react,19.3.0,MIT,Direct,Core UI component library for SentinelIQ web dashboard,frontend\node_modules\react\package.json
+Node,Frontend (Node),react-dom,19.3.0,MIT,Direct,React DOM renderer for web browser,frontend\node_modules\react-dom\package.json
+Node,Frontend (Node),react-router,7.18.4,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\react-router\package.json
+Node,Frontend (Node),react-router-dom,7.18.4,MIT,Direct,Client-side SPA routing for dashboard pages,frontend\node_modules\react-router-dom\package.json
+Node,Frontend (Node),rolldown,1.2.19,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\rolldown\package.json
+Node,Frontend (Node),scheduler,0.28.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\scheduler\package.json
+Node,Frontend (Node),semver,6.3.1,ISC,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\semver\package.json
+Node,Frontend (Node),set-cookie-parser,2.7.2,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\set-cookie-parser\package.json
+Node,Frontend (Node),shebang-command,2.0.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\shebang-command\package.json
+Node,Frontend (Node),shebang-regex,3.0.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\shebang-regex\package.json
+Node,Frontend (Node),source-map-js,1.2.4,BSD-3-Clause,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\source-map-js\package.json
+Node,Frontend (Node),tinyglobby,0.2.17,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\tinyglobby\package.json
+Node,Frontend (Node),type-check,0.4.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\type-check\package.json
+Node,Frontend (Node),update-browserslist-db,1.3.3,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\update-browserslist-db\package.json
+Node,Frontend (Node),uri-js,4.4.1,BSD-2-Clause,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\uri-js\package.json
+Node,Frontend (Node),vite,8.3.8,MIT,Direct (dev),Frontend dev server and production bundler,frontend\node_modules\vite\package.json
+Node,Frontend (Node),which,2.0.2,ISC,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\which\package.json
+Node,Frontend (Node),word-wrap,1.2.5,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\word-wrap\package.json
+Node,Frontend (Node),yallist,3.1.1,ISC,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\yallist\package.json
+Node,Frontend (Node),yocto-queue,0.1.0,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\yocto-queue\package.json
+Node,Frontend (Node),zod,4.6.7,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\zod\package.json
+Node,Frontend (Node),zod-validation-error,4.0.2,MIT,Transitive,Transitive frontend build/runtime dependency,frontend\node_modules\zod-validation-error\package.json
+CDN/Web,Frontend (Node),swagger-ui-dist,5.17.14,Apache-2.0,Direct (CDN),Interactive OpenAPI/Swagger API documentation viewer (frontend/public/docs/index.html),https://github.com/swagger-api/swagger-ui/blob/master/LICENSE
+Fonts,Fonts,JetBrains Mono,Google Fonts (latest),OFL-1.1,Direct (CDN),"Monospace typeface for IPs, logs, and technical metrics (frontend/src/index.css)",https://github.com/JetBrains/JetBrainsMono/blob/master/OFL.txt
+Assets,Fonts,hero-bg.jpg / hero.png (unused),N/A,UNVERIFIED,Direct (Asset),Unreferenced image files in frontend/src/assets/ without embedded license metadata,frontend/src/assets/ (no license metadata found)
+Docker/Infrastructure,Infrastructure (Docker/DB/Nginx),python:3.12-slim,Python 3.12.16 (Debian slim),PSF-2.0 (Python); Debian DFSG/mixed OS packages,Direct,"Base container image for auth-service, alert-service, and analytics-service",https://docs.python.org/3/license.html
+Docker/Infrastructure,Infrastructure (Docker/DB/Nginx),python:3.11-slim,3.11-slim (Debian slim),PSF-2.0 (Python); Debian DFSG/mixed OS packages,Direct,Base container image for live sensor (MachineLearningCVE/Dockerfile.sensor),https://docs.python.org/3/license.html
+Docker/Infrastructure,Infrastructure (Docker/DB/Nginx),node:22-slim,22-slim (Debian slim),MIT (Node.js); Debian DFSG/mixed OS packages,Direct (build stage),Multi-stage frontend build container (frontend/Dockerfile),https://github.com/nodejs/node/blob/main/LICENSE
+Docker/Infrastructure,Infrastructure (Docker/DB/Nginx),postgres:16-alpine,PostgreSQL 16.15 (Alpine),PostgreSQL License (PostgreSQL); MIT/GPL/mixed (Alpine),Direct,Relational database for auth_db and alerts_db,https://www.postgresql.org/about/licence/
+Docker/Infrastructure,Infrastructure (Docker/DB/Nginx),nginx:alpine,Nginx 1.31.6 (Alpine),BSD-2-Clause (Nginx); MIT/GPL/mixed (Alpine),Direct,Reverse proxy API gateway and static frontend web server,https://nginx.org/LICENSE
+System Library,Infrastructure (Docker/DB/Nginx),libpcap0.8,Debian apt package,BSD-3-Clause,Direct (container apt),Packet capture C library installed in sensor container for Scapy,https://www.tcpdump.org/license.html
+System Tool,Infrastructure (Docker/DB/Nginx),Docker Engine,29.10.1,Apache-2.0,Direct (Host),Container runtime and Compose orchestration for SentinelIQ services (Ubuntu 26.04 host),docker --version
+System Tool,Security Tools,Suricata,8.0.3 (69,637 rules),GPL-2.0-only,Direct (External tool),Signature-based network IDS engine generating eve.json alerts,https://suricata.io/about/; suricata --build-info
+System Tool,Security Tools,nmap,7.99 (Termux -sT test tool),NPSL-0.95 (Nmap Public Source License),Direct (Testing tool),Port-scan and reconnaissance traffic generation for NIDS validation,https://nmap.org/npsl/
+System Tool,Security Tools,hping3,Host/test tool (version UNVERIFIED on host),GPL-2.0-only,Direct (Testing tool),SYN flood / crafted packet generation for DoS detection testing,https://wiki.hping.org/
+System Tool,Security Tools,iptables,Host Linux utility (version UNVERIFIED on host),GPL-2.0-only,Direct (External tool),Linux kernel firewall packet filtering / IP blocking enforcement,https://www.netfilter.org/
+Dataset,Dataset,CICIDS2017,2017 release,UNB CIC Academic/Research Terms (Attribution/Citation Required),Direct,Labeled network flow dataset used for training and evaluating ML models,https://www.unb.ca/cic/datasets/ids-2017.html
+Ruleset,Security Tools,Emerging Threats (ET) Open Ruleset,Rolling / suricata-update,BSD-style / Open-Source (Proofpoint ET Open),Direct,Signature-based intrusion detection rules consumed by Suricata,https://rules.emergingthreats.net/open/

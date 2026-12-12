@@ -1,0 +1,150 @@
+html[data-theme="dark"],
+body[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+:root[data-theme="light"],
+html[data-theme="light"],
+body[data-theme="light"],
+[data-theme="light"] {
+  color-scheme: light only;
+  /* Re-assert light theme variables at the end of the CSS cascade so mobile media queries or :root rules never override them */
+  --page: #f1f5f9;
+  --sidebar: #ffffff;
+  --card: #ffffff;
+  --text: #0f172a;
+  --text-2: #475569;
+  --accent: #0f766e;
+  --accent-soft: #ccfbf1;
+  --divider: #e2e8f0;
+  --bg: #f1f5f9;
+  --surface: #ffffff;
+  --surface-2: #f1f5f9;
+  --border: #cbd5e1;
+  --muted: #475569;
+  --accent-2: #0d9488;
+  --accent-border: rgba(15, 118, 110, 0.42);
+  --btn-text: #ffffff;
+  --danger: #b91c1c;
+  --danger-soft: #fee2e2;
+  --danger-border: #fca5a5;
+  --high: #c2410c;
+  --high-soft: #ffedd5;
+  --high-border: #fdba74;
+  --warn: #b45309;
+  --warn-soft: #fef3c7;
+  --warn-border: #fcd34d;
+  --low: #334155;
+  --low-soft: #e2e8f0;
+  --low-border: #94a3b8;
+  --ok: #047857;
+  --ok-soft: #d1fae5;
+  --ok-border: #6ee7b7;
+  --glass-bg: #ffffff;
+  --overlay-bg: rgba(15, 23, 42, 0.5);
+  --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-lg: 0 12px 30px rgba(15, 23, 42, 0.16);
+}
+
+[data-theme="light"],
+[data-theme="light"] body,
+[data-theme="light"] #root,
+[data-theme="light"] .layout,
+[data-theme="light"] .main,
+[data-theme="light"] .content,
+[data-theme="light"] .sp,
+[data-theme="light"] .au {
+  background-color: var(--page);
+  color: var(--text);
+}
+
+[data-theme="light"] .sidebar {
+  background: var(--sidebar);
+  border-right: 1px solid var(--border);
+}
+
+[data-theme="light"] .layout .topbar {
+  background: var(--sidebar);
+  border-bottom: 1px solid var(--border);
+}
+
+[data-theme="light"] .card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--card-shadow);
+}
+
+[data-theme="light"] .card:hover {
+  border: 1px solid var(--border);
+  box-shadow: var(--card-shadow);
+}
+
+[data-theme="light"] .input {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+[data-theme="light"] .input:focus {
+  border-color: var(--accent);
+}
+
+[data-theme="light"] .btn {
+  color: var(--btn-text);
+}
+
+[data-theme="light"] .btn.ghost {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+[data-theme="light"] .btn.ghost:hover:not(:disabled) {
+  background: var(--surface-2);
+  border-color: #94a3b8;
+}
+
+[data-theme="light"] .badge {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+[data-theme="light"] .sensor-pill {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+[data-theme="light"] .table td {
+  border-bottom-color: var(--divider);
+}
+
+[data-theme="light"] .skel {
+  background: var(--surface-2);
+}
+
+[data-theme="light"] .err-box {
+  color: var(--danger);
+}
+
+[data-theme="light"] .live {
+  color: var(--ok);
+}
+
+/* Theme toggle button (both themes) */
+.theme-btn {
+  background: var(--surface-2);
+  border: none;
+  color: var(--text);
+  border-radius: var(--radius);
+  min-width: 40px;
+  min-height: 40px;
+  font-size: 16px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background 0.15s, color 0.15s;
+}
+.theme-btn:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}

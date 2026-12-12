@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SentinelIQ — Model Performance Benchmark</title>
+  <style>
+    :root {
+      --bg: #0e1114;
+      --surface: #151a20;
+      --surface-2: #1f2730;
+      --border: #27313d;
+      --text: #e6edf3;
+      --muted: #8b98a8;
+      --accent: #14b8a6;
+      --accent-soft: rgba(20, 184, 166, 0.14);
+      --danger: #ef4444;
+      --btn-text: #062825;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 28px 20px 56px;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; display: grid; gap: 18px; }
+    header h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+    header p { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+    }
+    .label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 6px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .scroll { overflow-x: auto; }
+    table.comp { width: 100%; border-collapse: collapse; font-size: 14px; }
+    table.comp th { text-align: left; color: var(--muted); font-weight: 500; padding: 8px 10px; font-size: 12px; }
+    table.comp td { padding: 10px; border-top: 1px solid var(--surface-2); }
+    table.comp tbody tr { cursor: pointer; transition: background 0.12s; }
+    table.comp tbody tr:hover { background: rgba(255,255,255,0.03); }
+    table.comp tbody tr.selected { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); font-weight: 600; }
+    table.comp tbody tr.selected td:first-child { color: var(--accent); }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+    .stat-val { font-size: 28px; font-weight: 700; margin-top: 4px; }
+    table.matrix { border-collapse: separate; border-spacing: 3px; }
+    table.matrix th { color: var(--muted); font-weight: 500; padding: 4px 6px; white-space: nowrap; }
+    table.matrix td { border-radius: 6px; text-align: center; padding: 8px 10px; }
+    table.matrix.big { font-size: 11px; }
+    table.matrix.big td { padding: 5px 6px; min-width: 44px; }
+    table.matrix.binary { font-size: 14px; }
+    table.matrix.binary td { min-width: 96px; padding: 12px 14px; }
+    .class-list { display: grid; gap: 10px; }
+    .class-row {
+      display: grid;
+      grid-template-columns: minmax(170px, 1.3fr) 1fr 1fr 78px 90px;
+      gap: 12px;
+      align-items: center;
+      padding: 6px 0;
+      border-top: 1px solid var(--surface-2);
+      font-size: 13px;
+    }
+    .class-row:first-child { border-top: 0; }
+    .bar-bg { background: var(--surface-2); border-radius: 6px; height: 8px; overflow: hidden; margin-top: 4px; }
+    .bar-fill { height: 100%; background: var(--accent); border-radius: 6px; }
+    .muted { color: var(--muted); }
+    ul.notes { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); line-height: 1.7; }
+    @media (max-width: 720px) {
+      .class-row { grid-template-columns: 1fr; gap: 6px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>SentinelIQ — Model Performance</h1>
+      <p id="subtitle"></p>
+    </header>
+
+    <section class="card">
+      <div class="label">Model comparison</div>
+      <p class="muted" style="font-size:12.5px;margin:0 0 10px;">Click or press Enter/Space on any row to inspect its metrics and confusion matrix below.</p>
+      <div class="scroll">
+        <table class="comp">
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Features</th>
+              <th>Test rows</th>
+              <th>Accuracy</th>
+              <th>Precision</th>
+              <th>Recall</th>
+              <th>F1</th>
+            </tr>
+          </thead>
+          <tbody id="comp-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div>
+      <div style="font-size:14px;font-weight:600;">Selected model: <span id="sel-title" style="color:var(--accent);"></span></div>
+      <p id="sel-desc" class="muted" style="margin:4px 0 0;font-size:13px;"></p>
+    </div>
+
+    <section class="stats" id="stats-grid"></section>
+
+    <section class="card">
+      <div class="label" style="margin-bottom:12px;">Confusion matrix (teal = correct, red = errors)</div>
+      <div class="scroll" id="matrix-wrap"></div>
+    </section>
+
+    <section class="card">
+      <div class="label" style="margin-bottom:12px;">Per-class results</div>
+      <div class="class-list" id="per-class"></div>
+    </section>
+
+    <section class="card">
+      <div class="label" style="margin-bottom:8px;">Notes</div>
+      <ul class="notes" id="notes-list"></ul>
+    </section>
+  </div>
+
+  <script>
+    const METRICS = {"dataset": "CICIDS2017", "split": "80/20 stratified, random_state=42", "models": [{"key": "binary78", "title": "Binary Random Forest (78 features)", "description": "Full-feature benchmark model: BENIGN vs ATTACK.", "test_rows": 565576, "n_features": 78, "excluded_rows": 0, "accuracy": 0.9988825551296378, "precision": 0.9949467395290182, "recall": 0.9993980828489547, "f1": 0.9971674435281462, "macro_f1": 0.9982357164074337, "classes": ["BENIGN", "ATTACK"], "confusion": [[453700, 565], [67, 111244]], "per_class": [{"name": "BENIGN", "precision": 0.9998523471296943, "recall": 0.9987562325955114, "f1": 0.9993039892867212, "support": 454265}, {"name": "ATTACK", "precision": 0.9949467395290182, "recall": 0.9993980828489547, "f1": 0.9971674435281462, "support": 111311}]}, {"key": "binary23", "title": "Live Binary Model (23 features)", "description": "Earlier full-dataset benchmark of the 23-feature live model. The model currently deployed on the laptop was retrained on a 25% sample (141,394 test rows, 99.68% accuracy, ATTACK precision 0.98).", "test_rows": 565576, "n_features": 23, "excluded_rows": 0, "accuracy": 0.9971445040100712, "precision": 0.986180793163969, "recall": 0.9994969050677831, "f1": 0.9927941996653653, "macro_f1": 0.9955068286500166, "classes": ["BENIGN", "ATTACK"], "confusion": [[452706, 1559], [56, 111255]], "per_class": [{"name": "BENIGN", "precision": 0.9998763147083899, "recall": 0.9965680825069068, "f1": 0.998219457634668, "support": 454265}, {"name": "ATTACK", "precision": 0.986180793163969, "recall": 0.9994969050677831, "f1": 0.9927941996653653, "support": 111311}]}, {"key": "multiclass", "title": "Attack-Type Classifier (11 classes)", "description": "Runs after an ATTACK is flagged and names the attack type.", "test_rows": 111299, "n_features": 78, "excluded_rows": 13, "accuracy": 0.9985714157359904, "precision": 0.9986466182583772, "recall": 0.9985714157359904, "f1": 0.9985989694727857, "macro_f1": 0.9429103127030004, "classes": ["Bot", "DDoS", "DoS GoldenEye", "DoS Hulk", "DoS Slowhttptest", "DoS slowloris", "FTP-Patator", "PortScan", "SSH-Patator", "Web Attack - Brute Force", "Web Attack - XSS"], "confusion": [[391, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 25604, 0, 1, 0, 0, 0, 0, 0, 0, 0], [0, 0, 2055, 2, 2, 0, 0, 0, 0, 0, 0], [0, 4, 7, 46010, 0, 0, 0, 2, 0, 2, 0], [0, 0, 2, 0, 1090, 8, 0, 0, 0, 0, 0], [0, 0, 1, 0, 2, 1154, 0, 0, 0, 2, 0], [0, 0, 0, 0, 0, 0, 1586, 0, 0, 0, 1], [0, 0, 0, 6, 0, 0, 0, 31754, 0, 0, 1], [0, 0, 0, 0, 0, 0, 0, 0, 1180, 0, 0], [0, 0, 1, 0, 0, 0, 0, 0, 0, 231, 70], [0, 0, 0, 1, 0, 1, 0, 0, 0, 43, 85]], "per_class": [{"name": "Bot", "precision": 1.0, "recall": 1.0, "f1": 1.0, "support": 391}, {"name": "DDoS", "precision": 0.999843798812871, "recall": 0.9999609451279047, "f1": 0.9999023685392381, "support": 25605}, {"name": "DoS GoldenEye", "precision": 0.994675701839303, "recall": 0.9980573093734822, "f1": 0.9963636363636363, "support": 2059}, {"name": "DoS Hulk", "precision": 0.9997827031725337, "recall": 0.9996740901683867, "f1": 0.9997283937204628, "support": 46025}, {"name": "DoS Slowhttptest", "precision": 0.9963436928702011, "recall": 0.990909090909091, "f1": 0.9936189608021878, "support": 1100}, {"name": "DoS slowloris", "precision": 0.9922613929492692, "recall": 0.9956859361518551, "f1": 0.9939707149009475, "support": 1159}, {"name": "FTP-Patator", "precision": 1.0, "recall": 0.9993698802772527, "f1": 0.9996848408446265, "support": 1587}, {"name": "PortScan", "precision": 0.9999370197757904, "recall": 0.9997796039167532, "f1": 0.9998583056504557, "support": 31761}, {"name": "SSH-Patator", "precision": 1.0, "recall": 1.0, "f1": 1.0, "support": 1180}, {"name": "Web Attack - Brute Force", "precision": 0.8309352517985612, "recall": 0.7649006622516556, "f1": 0.7965517241379311, "support": 302}, {"name": "Web Attack - XSS", "precision": 0.5414012738853503, "recall": 0.6538461538461539, "f1": 0.5923344947735192, "support": 130}]}]};
+    const pct = (v) => (v * 100).toFixed(2) + '%';
+    const num = (n) => Number(n).toLocaleString();
+    let activeKey = 'binary23';
+
+    document.getElementById('subtitle').textContent =
+      'Dataset: ' + METRICS.dataset + ' · Split: ' + METRICS.split;
+
+    function render() {
+      const tbody = document.getElementById('comp-body');
+      tbody.innerHTML = '';
+      for (const m of METRICS.models) {
+        const tr = document.createElement('tr');
+        tr.tabIndex = 0;
+        tr.setAttribute('role', 'button');
+        if (m.key === activeKey) tr.className = 'selected';
+        tr.innerHTML =
+          '<td>' + m.title + '</td>' +
+          '<td class="mono">' + m.n_features + '</td>' +
+          '<td class="mono">' + num(m.test_rows) + '</td>' +
+          '<td class="mono">' + pct(m.accuracy) + '</td>' +
+          '<td class="mono">' + pct(m.precision) + '</td>' +
+          '<td class="mono">' + pct(m.recall) + '</td>' +
+          '<td class="mono">' + pct(m.f1) + '</td>';
+        tr.addEventListener('click', () => { activeKey = m.key; render(); });
+        tr.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activeKey = m.key; render(); }
+        });
+        tbody.appendChild(tr);
+      }
+
+      const model = METRICS.models.find((m) => m.key === activeKey) || METRICS.models[0];
+      document.getElementById('sel-title').textContent = model.title;
+      document.getElementById('sel-desc').textContent = model.description;
+
+      document.getElementById('stats-grid').innerHTML = [
+        ['Accuracy', pct(model.accuracy)],
+        ['Precision', pct(model.precision)],
+        ['Recall', pct(model.recall)],
+        ['F1 score', pct(model.f1)],
+      ].map(([k, v]) =>
+        '<div class="card"><div class="label">' + k + '</div><div class="stat-val mono">' + v + '</div></div>'
+      ).join('');
+
+      const big = model.classes.length > 2;
+      let mHtml = '<table class="matrix ' + (big ? 'big' : 'binary') + '"><thead><tr><th style="text-align:right;padding-right:8px;">Actual ↓ / Pred →</th>';
+      model.classes.forEach((c, j) => { mHtml += '<th>' + (big ? (j + 1) : c) + '</th>'; });
+      mHtml += '</tr></thead><tbody>';
+      model.confusion.forEach((row, i) => {
+        const total = row.reduce((a, b) => a + b, 0) || 1;
+        mHtml += '<tr><td style="text-align:right;padding-right:8px;white-space:nowrap;">' + (big ? (i + 1) + '. ' + model.classes[i] : model.classes[i]) + '</td>';
+        row.forEach((v, j) => {
+          const a = v / total;
+          let bg = 'var(--surface-2)';
+          if (v > 0) {
+            const pctMix = Math.round(Math.min(100, Math.max(18, (i === j ? a : a * 6) * 100)));
+            bg = i === j
+              ? 'color-mix(in srgb, var(--accent) ' + pctMix + '%, var(--surface-2))'
+              : 'color-mix(in srgb, var(--danger) ' + Math.min(80, pctMix) + '%, var(--surface-2))';
+          }
+          const color = (i === j && a > 0.6) ? 'var(--btn-text)' : 'inherit';
+          const fw = i === j ? 700 : 400;
+          mHtml += '<td class="mono" style="background:' + bg + ';font-weight:' + fw + ';color:' + color + ';">' + num(v) + '</td>';
+        });
+        mHtml += '</tr>';
+      });
+      mHtml += '</tbody></table>';
+      document.getElementById('matrix-wrap').innerHTML = mHtml;
+
+      document.getElementById('per-class').innerHTML = model.per_class.map((c) =>
+        '<div class="class-row">' +
+          '<span>' + c.name + '</span>' +
+          '<div><div class="muted" style="font-size:11px;">Precision <span class="mono">' + pct(c.precision) + '</span></div><div class="bar-bg"><div class="bar-fill" style="width:' + (c.precision * 100).toFixed(2) + '%"></div></div></div>' +
+          '<div><div class="muted" style="font-size:11px;">Recall <span class="mono">' + pct(c.recall) + '</span></div><div class="bar-bg"><div class="bar-fill" style="width:' + (c.recall * 100).toFixed(2) + '%"></div></div></div>' +
+          '<span class="mono">F1 ' + c.f1.toFixed(2) + '</span>' +
+          '<span class="mono muted">n = ' + num(c.support) + '</span>' +
+        '</div>'
+      ).join('');
+
+      const weak = [...model.per_class].filter((c) => c.support >= 50 && c.f1 < 0.95).sort((a, b) => a.f1 - b.f1).slice(0, 3);
+      const notes = [];
+      if (model.key === 'multiclass') {
+        notes.push('Scored on attack flows only, because this model runs after the binary model flags an attack. Heartbleed, Infiltration and SQL Injection are not in the model (too few samples); ' + model.excluded_rows + ' test rows were excluded. Macro F1 over the covered classes: ' + pct(model.macro_f1) + '.');
+      }
+      if (model.key === 'binary23') {
+        notes.push('This is the model deployed in the live sensor. It trades a little accuracy for features that can be extracted from live packets.');
+      }
+      if (weak.length > 0) {
+        notes.push('Weakest classes: ' + weak.map((c) => c.name + ' (F1 ' + c.f1.toFixed(2) + ')').join(', ') + '. Web Attack Brute Force and XSS look alike at flow level in CICIDS2017.');
+      }
+      notes.push('These are offline results on CICIDS2017. Live detection also uses rule-based detectors, so live behaviour differs.');
+      document.getElementById('notes-list').innerHTML = notes.map((n) => '<li>' + n + '</li>').join('');
+    }
+
+    render();
+  </script>
+</body>
+</html>
