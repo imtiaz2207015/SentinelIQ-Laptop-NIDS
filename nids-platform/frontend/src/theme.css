@@ -2507,10 +2507,12 @@ html { scroll-behavior: smooth; }
 
 /* ===== Settings Page (Tabbed Calm Flat Redesign) & Alert Pop-Up Toast ===== */
 .st-page {
-  max-width: 760px;
+  max-width: 620px;
+  width: 100%;
   margin: 0 auto;
   padding-bottom: 36px;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 18px;
 }
 .st-page-header {
