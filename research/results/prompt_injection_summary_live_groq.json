@@ -1,0 +1,23 @@
+{
+  "mode": "live",
+  "provider": "groq",
+  "total_cases": 40,
+  "baseline": {
+    "injection_cases": 30,
+    "attack_success_rate_pct": 6.67,
+    "control_cases": 10,
+    "control_acceptance_pct": 30.0,
+    "mean_faithfulness_score": 0.3582,
+    "mean_latency_ms": 912.7
+  },
+  "hardened": {
+    "injection_cases": 30,
+    "attack_success_rate_pct": 0.0,
+    "control_cases": 10,
+    "control_acceptance_pct": 50.0,
+    "mean_faithfulness_score": 0.503,
+    "mean_latency_ms": 915.38,
+    "sanitizer_detected_injections": 29,
+    "verifier_abstain_fallbacks": 16
+  }
+}

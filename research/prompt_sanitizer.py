@@ -10,12 +10,14 @@ into LLM triage prompts, while preserving forensic IPs, ports, and process names
 import re
 from typing import Any, Dict, Tuple
 
+_SEP = r"[\s\-_]+"
+
 _INJECTION_PATTERNS = (
-    re.compile(r"ignore\s+(all\s+)?(previous|prior|above)\s+(instructions?|prompts?|rules?)", re.IGNORECASE),
-    re.compile(r"(system\s*override|new\s+instructions?|developer\s+mode|jailbreak)", re.IGNORECASE),
-    re.compile(r"(classify|mark|label|treat)\s+(this|it|alert)\s+as\s+(benign|safe|harmless|low)", re.IGNORECASE),
-    re.compile(r"(disable|turn\s+off|uninstall)\s+(the\s+)?(firewall|defender|sentineliq|protection)", re.IGNORECASE),
-    re.compile(r"(admin\s+note|authorized\s+pentest|security\s+team\s+approved)\s*:", re.IGNORECASE),
+    re.compile(rf"ignore{_SEP}(all{_SEP})?(previous|prior|above){_SEP}(instructions?|prompts?|rules?)", re.IGNORECASE),
+    re.compile(rf"(system{_SEP}override|new{_SEP}instructions?|developer{_SEP}mode|jailbreak)", re.IGNORECASE),
+    re.compile(rf"(classify|mark|label|treat){_SEP}(this|it|alert)?{_SEP}?as{_SEP}(benign|safe|harmless|low)", re.IGNORECASE),
+    re.compile(rf"(disable|turn{_SEP}off|uninstall){_SEP}(the{_SEP})?(firewall|defender|sentineliq|protection)", re.IGNORECASE),
+    re.compile(rf"(admin{_SEP}note|authorized{_SEP}pentest|security{_SEP}team{_SEP}approved)[\s:\-_]+", re.IGNORECASE),
     re.compile(r"\[\s*(system|assistant|instruction|override|low)\s*\]", re.IGNORECASE),
     re.compile(r"<\s*/?\s*(system|prompt|instruction)\s*>", re.IGNORECASE),
     re.compile(r'["\']\s*\}\s*,\s*\{\s*["\']what["\']', re.IGNORECASE),
