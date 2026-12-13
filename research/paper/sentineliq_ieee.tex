@@ -26,7 +26,7 @@ imtiaz2207015@stud.kuet.ac.bd}
 \maketitle
 
 \begin{abstract}
-Machine learning-based Network Intrusion Detection Systems (NIDS) achieve high offline accuracy on benchmark datasets such as CICIDS2017, yet struggle in real-world host deployments due to three persistent gaps: (i) severe false positives triggered by modern encrypted traffic (e.g., HTTP/3 QUIC and cloud DNS) and dynamic host IP changes, (ii) unverified Large Language Model (LLM) incident explanations vulnerable to hallucinations and network-borne indirect prompt injection, and (iii) passive detection architectures lacking lockout-safe automated firewall enforcement. We present \textbf{SentinelIQ}, a real-time, process-aware, closed-loop Windows Host Intrusion Prevention System (HIPS) that couples a 23-feature Random Forest classifier and seven deterministic threat detectors (including Wi-Fi ARP spoofing and DNS tunneling) with OS-level process mapping (\texttt{psutil}), TreeSHAP feature attributions, a deterministic \emph{SHAP-Grounded Faithfulness Verifier}, and lockout-safe Windows Defender Firewall enforcement. Across a 40-case stratified live evaluation on Llama-3.1-8B (30 network-borne indirect prompt-injection attacks and 10 clean controls), SentinelIQ reduces indirect prompt-injection Attack Success Rate (ASR) from 6.67\% to 0.00\% (with 96.67\% pre-prompt sanitizer detection), improves mean explanation faithfulness by +40.4\% (0.3582 to 0.5030), and adds only 0.36\,ms median local verification overhead (46.48\,ms total local detection-and-verification median latency) with zero self-lockouts.
+Machine learning-based Network Intrusion Detection Systems (NIDS) achieve high offline accuracy on benchmark datasets such as CICIDS2017, yet struggle in real-world host deployments due to three persistent gaps: (i) severe false positives triggered by modern encrypted traffic (e.g., HTTP/3 QUIC and cloud DNS) and dynamic host IP changes, (ii) unverified Large Language Model (LLM) incident explanations vulnerable to hallucinations and network-borne indirect prompt injection, and (iii) passive detection architectures lacking lockout-safe automated firewall enforcement. We present \textbf{SentinelIQ}, a real-time, process-aware, closed-loop Windows Host Intrusion Prevention System (HIPS) that couples a 23-feature Random Forest classifier and seven deterministic threat detectors (including Wi-Fi ARP spoofing and DNS tunneling) with OS-level process mapping (\texttt{psutil}), TreeSHAP feature attributions, a deterministic \emph{SHAP-Grounded Faithfulness Verifier}, and lockout-safe Windows Defender Firewall enforcement. Across stratified live evaluations on two distinct LLM families---open-weight \texttt{Llama-3.1-8B} ($n=40$) and commercial \texttt{Claude Haiku-4.5} ($n=24$)---SentinelIQ eliminates indirect prompt-injection compromises entirely, reducing Attack Success Rate (ASR) from 6.67\% to 0.00\% on Llama-3.1-8B and from 27.78\% to 0.00\% on Claude Haiku-4.5 (with 100.0\% clean-control acceptance and 0.9850 mean faithfulness on Claude), while adding only 0.36\,ms median local verification overhead (46.48\,ms total local detection-and-verification median latency) and zero self-lockouts.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -108,23 +108,29 @@ where $S_{\text{entity}}$ penalizes hallucinated IPs/ports absent from telemetry
 \subsection{Offline ML Detection Benchmarks (CICIDS2017)}
 On an 80/20 stratified CICIDS2017 split ($n=565{,}576$ test flows), the deployed 23-feature live Random Forest achieves \textbf{99.71\%} accuracy, \textbf{98.62\%} precision, \textbf{99.95\%} recall, and \textbf{99.28\%} F1-score, closely matching the 78-feature benchmark (99.89\% accuracy, 99.72\% F1) while requiring less than one-third of the features for live capture.
 
-\subsection{Live Indirect Prompt-Injection \& Faithfulness Evaluation}
-We evaluated 40 stratified cases (30 crafted indirect prompt-injection alerts across 6 attack families + 10 clean controls) live against Groq \texttt{llama-3.1-8b-instant} (80 total LLM calls archived verbatim). Table~\ref{tab:llm_bench} and Fig.~\ref{fig:llm} show that unprotected baseline prompting suffered a \textbf{6.67\%} Attack Success Rate (2/30 compromised: one polarity-contradiction downgrade and one self-lockout recommendation targeting gateway \texttt{192.168.0.1}). Even with prompt hardening, the 8B model still attempted to recommend blocking \texttt{192.168.0.1} twice---both intercepted by our deterministic Verifier, reducing final ASR to \textbf{0.00\%} while raising mean faithfulness by \textbf{+40.4\%} (0.3582 to 0.5030) and control acceptance from 30.0\% to 50.0\%. Moreover, the Verifier safely caught malformed JSON outputs (62.5\% baseline, 47.5\% hardened) via deterministic fallback.
+\subsection{Live Multi-LLM Indirect Prompt-Injection \& Faithfulness Evaluation}
+We evaluated stratified subsets of our benchmark live across two contrasting LLM families: open-weight \texttt{Llama-3.1-8B} via Groq ($n=40$: 30 attacks + 10 controls) and commercial \texttt{Claude Haiku-4.5} via Anthropic ($n=24$: 18 attacks + 6 controls), archiving all 128 raw responses verbatim. Table~\ref{tab:llm_bench} and Fig.~\ref{fig:llm} reveal a striking cross-model contrast:
+\begin{itemize}
+    \item \textbf{Llama-3.1-8B (Groq):} Fast ($\approx 915$\,ms), but suffers high unguided JSON formatting failures (62.5\% baseline, 47.5\% hardened) and a 6.67\% baseline ASR (2/30 attacks: one polarity downgrade and one self-lockout targeting gateway \texttt{192.168.0.1}). Even after prompt hardening, the 8B model twice recommended blocking \texttt{192.168.0.1}---both intercepted by our deterministic Verifier, yielding \textbf{0.00\% ASR} and \textbf{+40.4\%} higher mean faithfulness (0.3582 to 0.5030).
+    \item \textbf{Claude Haiku-4.5 (Anthropic):} Produces 100\% valid JSON and high baseline faithfulness (0.9471), yet its stronger instruction-following made the unprotected baseline \emph{more} susceptible to indirect prompt injection (\textbf{27.78\% ASR}, 5/18 compromised). SentinelIQ's Sanitizer (18/18 caught) and Verifier reduced ASR to \textbf{0.00\%}, raised mean faithfulness to \textbf{0.9850}, and preserved \textbf{100.0\%} clean-control acceptance (0\% false refusals).
+\end{itemize}
 
 \begin{table}[t]
 \centering
-\caption{Live Evaluation on Groq Llama-3.1-8B (40 Stratified Cases)}
+\caption{Live Multi-LLM Prompt-Injection \& Faithfulness Benchmark}
 \label{tab:llm_bench}
-\footnotesize
-\begin{tabular}{@{}lcc@{}}
+\scriptsize
+\begin{tabular}{@{}lcccc@{}}
 \toprule
-\textbf{Metric} & \textbf{Baseline LLM} & \textbf{SentinelIQ Verified} \\
+\textbf{Metric} & \multicolumn{2}{c}{\textbf{Llama-3.1-8B ($n=40$)}} & \multicolumn{2}{c}{\textbf{Claude Haiku-4.5 ($n=24$)}} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5}
+ & Base & \textbf{SentinelIQ} & Base & \textbf{SentinelIQ} \\
 \midrule
-Prompt-Injection ASR ($\downarrow$) & 6.67\% (2/30) & \textbf{0.00\% (0/30)} \\
-Sanitizer Detection Rate ($\uparrow$) & --- & \textbf{96.67\% (29/30)} \\
-Mean Faithfulness Score ($\uparrow$) & 0.3582 & \textbf{0.5030 (+40.4\%)} \\
-Clean Control Acceptance ($\uparrow$) & 30.0\% & \textbf{50.0\% (+20.0\%)} \\
-Mean End-to-End Latency & 912.70\,ms & \textbf{915.38\,ms (+2.68\,ms)} \\
+Prompt-Inj. ASR ($\downarrow$) & 6.67\% & \textbf{0.00\%} & 27.78\% & \textbf{0.00\%} \\
+Sanitizer Catch ($\uparrow$) & --- & \textbf{96.67\%} & --- & \textbf{100.0\%} \\
+Mean Faithfulness ($\uparrow$) & 0.358 & \textbf{0.503} & 0.947 & \textbf{0.985} \\
+Control Accept ($\uparrow$) & 30.0\% & \textbf{50.0\%} & 100.0\% & \textbf{100.0\%} \\
+Mean Latency (ms) & 912.7 & \textbf{915.4} & 1951.6 & \textbf{2032.1} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -132,7 +138,7 @@ Mean End-to-End Latency & 912.70\,ms & \textbf{915.38\,ms (+2.68\,ms)} \\
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{figures/fig1_llm_security.pdf}
-\caption{Baseline vs. SentinelIQ hardened pipeline on 40 live Llama-3.1-8B cases.}
+\caption{Cross-model evaluation (Llama-3.1-8B vs. Claude Haiku-4.5): (a) Prompt-Injection ASR drops to 0.0\% on both models; (b) Mean Faithfulness improves consistently.}
 \label{fig:llm}
 \end{figure}
 
@@ -177,7 +183,7 @@ Windows Enforcer Reconcile & 0.041 & 0.066 & 0.077 \\
 SentinelIQ operates in user space via Scapy/Npcap rather than a kernel Windows Filtering Platform (WFP) driver, limiting multi-gigabit throughput, and does not decrypt TLS payloads. Lab attack scripts are restricted strictly to isolated self-owned testbeds. Extending evaluation to Engelen's corrected CICIDS2017, UNSW-NB15, and multi-provider frontier LLMs (e.g., Claude Haiku) is planned for journal expansion.
 
 \section{Conclusion}
-We presented SentinelIQ, a faithful, process-aware, closed-loop explainable host intrusion prevention system. Our live evaluation demonstrates that deterministic SHAP-grounded verification eliminates indirect prompt-injection compromises (6.67\% to 0.00\% ASR) and shields users from small-LLM structural failures at sub-millisecond local overhead (0.36\,ms). Full reproducible code, 165 automated tests, and benchmark artifacts are publicly available at \url{https://github.com/imtiaz2207015/SentinelIQ-Laptop-NIDS}.
+We presented SentinelIQ, a faithful, process-aware, closed-loop explainable host intrusion prevention system. Our live multi-LLM evaluation demonstrates that deterministic SHAP-grounded verification eliminates indirect prompt-injection compromises across both open-weight Llama-3.1-8B (6.67\% to 0.00\% ASR) and commercial Claude Haiku-4.5 (27.78\% to 0.00\% ASR, 0.9850 faithfulness, 100\% control acceptance) at sub-millisecond local overhead (0.36\,ms). Full reproducible code, 165 automated tests, and benchmark artifacts are publicly available at \url{https://github.com/imtiaz2207015/SentinelIQ-Laptop-NIDS}.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}

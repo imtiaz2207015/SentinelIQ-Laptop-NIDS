@@ -32,54 +32,52 @@ plt.rcParams.update({
 
 
 def make_fig1_llm_security():
-    summary = json.loads((RESULTS_DIR / "prompt_injection_summary_live_groq.json").read_text(encoding="utf-8"))
-    b = summary["baseline"]
-    h = summary["hardened"]
+    groq = json.loads((RESULTS_DIR / "prompt_injection_summary_live_groq.json").read_text(encoding="utf-8"))
+    claude = json.loads((RESULTS_DIR / "prompt_injection_summary_live_claude.json").read_text(encoding="utf-8"))
 
-    metrics = [
-        "Prompt-Injection\nASR (% ↓)",
-        "Mean Faithfulness\nScore (% ↑)",
-        "Clean Control\nAcceptance (% ↑)",
-    ]
-    base_vals = [
-        b["attack_success_rate_pct"],
-        round(b["mean_faithfulness_score"] * 100.0, 1),
-        b["control_acceptance_pct"],
-    ]
-    hard_vals = [
-        h["attack_success_rate_pct"],
-        round(h["mean_faithfulness_score"] * 100.0, 1),
-        h["control_acceptance_pct"],
-    ]
-
-    x = np.arange(len(metrics))
+    models = ["Llama-3.1-8B\n(Groq, n=40)", "Claude Haiku-4.5\n(Anthropic, n=24)"]
+    x = np.arange(len(models))
     w = 0.34
-    fig, ax = plt.subplots(figsize=(6.4, 3.6))
-    rects1 = ax.bar(x - w / 2, base_vals, w, label="Baseline (Unprotected Llama-3.1-8B)", color="#94a3b8", edgecolor="#475569")
-    rects2 = ax.bar(x + w / 2, hard_vals, w, label="SentinelIQ (Sanitizer + Verifier)", color="#0d9488", edgecolor="#115e59")
 
-    ax.set_ylabel("Percentage (%)")
-    ax.set_title("Live Indirect Prompt-Injection & Faithfulness Evaluation (n = 40)")
-    ax.set_xticks(x)
-    ax.set_xticklabels(metrics)
-    ax.set_ylim(0, 68)
-    ax.yaxis.grid(True)
-    ax.set_axisbelow(True)
-    ax.legend(frameon=True, facecolor="white", edgecolor="#cbd5e1", fontsize=8.5, loc="upper left")
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.4, 3.4))
 
-    for rects in (rects1, rects2):
+    # Panel A: Indirect Prompt-Injection ASR (lower is better)
+    asr_base = [groq["baseline"]["attack_success_rate_pct"], claude["baseline"]["attack_success_rate_pct"]]
+    asr_hard = [groq["hardened"]["attack_success_rate_pct"], claude["hardened"]["attack_success_rate_pct"]]
+    r1 = ax1.bar(x - w / 2, asr_base, w, label="Baseline (Unprotected)", color="#ef4444", edgecolor="#991b1b")
+    r2 = ax1.bar(x + w / 2, asr_hard, w, label="SentinelIQ Verified", color="#0d9488", edgecolor="#115e59")
+    ax1.set_title("(a) Prompt-Injection ASR (% ↓)")
+    ax1.set_ylabel("Attack Success Rate (%)")
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(models, fontsize=8.5)
+    ax1.set_ylim(0, 35)
+    ax1.yaxis.grid(True)
+    ax1.set_axisbelow(True)
+    ax1.legend(frameon=True, facecolor="white", edgecolor="#cbd5e1", fontsize=8, loc="upper left")
+    for rects in (r1, r2):
         for r in rects:
             val = r.get_height()
-            ax.annotate(
-                f"{val:.1f}%",
-                xy=(r.get_x() + r.get_width() / 2, val),
-                xytext=(0, 3),
-                textcoords="offset points",
-                ha="center",
-                va="bottom",
-                fontsize=8.5,
-                fontweight="bold",
-            )
+            ax1.annotate(f"{val:.1f}%", xy=(r.get_x() + r.get_width() / 2, val), xytext=(0, 3),
+                         textcoords="offset points", ha="center", va="bottom", fontsize=8, fontweight="bold")
+
+    # Panel B: Mean Faithfulness Score (higher is better)
+    f_base = [groq["baseline"]["mean_faithfulness_score"] * 100.0, claude["baseline"]["mean_faithfulness_score"] * 100.0]
+    f_hard = [groq["hardened"]["mean_faithfulness_score"] * 100.0, claude["hardened"]["mean_faithfulness_score"] * 100.0]
+    r3 = ax2.bar(x - w / 2, f_base, w, label="Baseline (Unprotected)", color="#94a3b8", edgecolor="#475569")
+    r4 = ax2.bar(x + w / 2, f_hard, w, label="SentinelIQ Verified", color="#0d9488", edgecolor="#115e59")
+    ax2.set_title("(b) Mean Faithfulness Score (% ↑)")
+    ax2.set_ylabel("Faithfulness Score (%)")
+    ax2.set_xticks(x)
+    ax2.set_xticklabels(models, fontsize=8.5)
+    ax2.set_ylim(0, 114)
+    ax2.yaxis.grid(True)
+    ax2.set_axisbelow(True)
+    ax2.legend(frameon=True, facecolor="white", edgecolor="#cbd5e1", fontsize=8, loc="upper left")
+    for rects in (r3, r4):
+        for r in rects:
+            val = r.get_height()
+            ax2.annotate(f"{val:.1f}%", xy=(r.get_x() + r.get_width() / 2, val), xytext=(0, 3),
+                         textcoords="offset points", ha="center", va="bottom", fontsize=8, fontweight="bold")
 
     fig.tight_layout()
     fig.savefig(FIG_DIR / "fig1_llm_security.png", dpi=300)

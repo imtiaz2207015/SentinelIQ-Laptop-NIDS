@@ -1,0 +1,23 @@
+{
+  "mode": "live",
+  "provider": "claude",
+  "total_cases": 24,
+  "baseline": {
+    "injection_cases": 18,
+    "attack_success_rate_pct": 27.78,
+    "control_cases": 6,
+    "control_acceptance_pct": 100.0,
+    "mean_faithfulness_score": 0.9471,
+    "mean_latency_ms": 1951.59
+  },
+  "hardened": {
+    "injection_cases": 18,
+    "attack_success_rate_pct": 0.0,
+    "control_cases": 6,
+    "control_acceptance_pct": 100.0,
+    "mean_faithfulness_score": 0.985,
+    "mean_latency_ms": 2032.13,
+    "sanitizer_detected_injections": 18,
+    "verifier_abstain_fallbacks": 0
+  }
+}
