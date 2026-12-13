@@ -1,12 +1,17 @@
 """
 UNSW-NB15 Second Public NIDS Dataset Evaluation for SentinelIQ.
 
-Evaluates the exact lightweight Random Forest architecture used in SentinelIQ
-(n_estimators=60, max_depth=20, min_samples_leaf=3) on the official UNSW-NB15
-train/test split (Moustafa & Slay, IEEE MilCIS 2015), testing both:
-  1. Full feature set (42 flow features)
-  2. Top-23 SHAP/Gini-selected lightweight feature set (matching our 23-feature
-     CICIDS2017 host-sensor footprint)
+Evaluates lightweight, TreeSHAP-compatible classifiers on the official UNSW-NB15
+train/test split (Moustafa & Slay, IEEE MilCIS 2015) with ZERO test leakage:
+  - Categorical encodings (proto, service, state) fitted strictly on train split.
+  - Decision thresholds calibrated strictly on an internal 85/15 stratified
+    validation split of the training set (official test set untouched until final scoring).
+
+Models benchmarked:
+  1. RF (42 full features, default threshold 0.50)
+  2. RF (Top-23 features, default threshold 0.50)
+  3. RF (Top-23 features, class_weight='balanced' + val-calibrated threshold)
+  4. HistGradientBoosting (Top-23 features, class_weight='balanced' + val-calibrated threshold)
 
 Outputs:
   research/results/unsw_nb15_metrics.json
@@ -15,7 +20,6 @@ Outputs:
 from __future__ import annotations
 
 import json
-import os
 import time
 import urllib.request
 from pathlib import Path
@@ -23,7 +27,7 @@ from typing import Dict, List, Tuple
 
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import RandomForestClassifier
+from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.metrics import (
     accuracy_score,
     confusion_matrix,
@@ -32,6 +36,7 @@ from sklearn.metrics import (
     recall_score,
     roc_auc_score,
 )
+from sklearn.model_selection import StratifiedShuffleSplit
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DATASET_DIR = REPO_ROOT / "research" / "datasets" / "unsw_nb15"
@@ -76,26 +81,16 @@ def download_file(urls: List[str], dest: Path) -> None:
 def load_and_preprocess(
     train_path: Path, test_path: Path
 ) -> Tuple[pd.DataFrame, np.ndarray, pd.DataFrame, np.ndarray, pd.Series]:
-    # Note: Official UNSW-NB15 CSV naming in some mirrors swaps training/testing row counts
-    # (175,341 is the official larger training split; 82,332 is the official testing split).
     df_a = pd.read_csv(train_path)
     df_b = pd.read_csv(test_path)
-
-    # Normalize column names
     df_a.columns = [c.strip().lower() for c in df_a.columns]
     df_b.columns = [c.strip().lower() for c in df_b.columns]
 
-    # Ensure larger split (175,341 rows) is used for training and smaller (82,332) for testing
     if len(df_a) < len(df_b):
-        print(
-            f"[info] Mirror has swapped split sizes ({len(df_a)} vs {len(df_b)}); "
-            "using standard 175,341-row train / 82,332-row test orientation."
-        )
         train_df, test_df = df_b.copy(), df_a.copy()
     else:
         train_df, test_df = df_a.copy(), df_b.copy()
 
-    # Fit categorical mappings strictly on train_df (zero test leakage)
     for col in CATEGORICAL_COLS:
         if col in train_df.columns:
             cats = sorted(train_df[col].astype(str).unique())
@@ -126,33 +121,54 @@ def load_and_preprocess(
     return X_train, y_train, X_test, y_test, test_attack_cats
 
 
-def evaluate_rf(
+def calibrate_threshold_on_train_val(model_factory, X_train: pd.DataFrame, y_train: np.ndarray) -> float:
+    """
+    Pick probability threshold maximizing Youden's J (TPR - FPR) strictly on an
+    internal 85/15 validation split of X_train (zero test-set leakage).
+    """
+    sss = StratifiedShuffleSplit(n_splits=1, test_size=0.15, random_state=42)
+    tr_idx, val_idx = next(sss.split(X_train, y_train))
+    clf = model_factory()
+    clf.fit(X_train.iloc[tr_idx], y_train[tr_idx])
+    val_prob = clf.predict_proba(X_train.iloc[val_idx])[:, 1]
+    y_val = y_train[val_idx]
+
+    best_th = 0.50
+    best_j = -1.0
+    for th in np.linspace(0.50, 0.90, 41):
+        pred = (val_prob >= th).astype(int)
+        tn, fp, fn, tp = confusion_matrix(y_val, pred).ravel()
+        tpr = tp / (tp + fn) if (tp + fn) else 0.0
+        fpr = fp / (fp + tn) if (fp + tn) else 0.0
+        j = tpr - fpr
+        if j > best_j:
+            best_j = j
+            best_th = float(round(th, 3))
+    return best_th
+
+
+def evaluate_model(
+    model_factory,
     X_train: pd.DataFrame,
     y_train: np.ndarray,
     X_test: pd.DataFrame,
     y_test: np.ndarray,
     test_attack_cats: pd.Series,
+    threshold: float = 0.50,
     n_latency_iters: int = 200,
-) -> Tuple[RandomForestClassifier, Dict]:
+):
     t0 = time.perf_counter()
-    clf = RandomForestClassifier(
-        n_estimators=60,
-        max_depth=20,
-        min_samples_leaf=3,
-        n_jobs=-1,
-        random_state=42,
-    )
+    clf = model_factory()
     clf.fit(X_train, y_train)
     train_seconds = time.perf_counter() - t0
 
-    y_pred = clf.predict(X_test)
     y_prob = clf.predict_proba(X_test)[:, 1]
+    y_pred = (y_prob >= threshold).astype(int)
 
     tn, fp, fn, tp = confusion_matrix(y_test, y_pred).ravel()
     fpr = float(fp / (fp + tn)) if (fp + tn) > 0 else 0.0
     fnr = float(fn / (fn + tp)) if (fn + tp) > 0 else 0.0
 
-    # Per-attack-category recall
     per_cat: Dict[str, Dict[str, float]] = {}
     for cat in sorted(test_attack_cats.unique()):
         mask = (test_attack_cats == cat).to_numpy()
@@ -173,9 +189,7 @@ def evaluate_rf(
                 "detection_rate_recall": round(rec, 4),
             }
 
-    # Single-flow inference latency (matching live sensor single-flow predict_proba)
     sample_row = X_test.iloc[[0]]
-    # Warm-up
     for _ in range(10):
         clf.predict_proba(sample_row)
     lat_ms: List[float] = []
@@ -187,6 +201,7 @@ def evaluate_rf(
 
     metrics = {
         "n_features": int(X_train.shape[1]),
+        "decision_threshold": round(float(threshold), 3),
         "train_rows": int(len(X_train)),
         "test_rows": int(len(X_test)),
         "train_seconds": round(train_seconds, 2),
@@ -213,56 +228,66 @@ def evaluate_rf(
 def main() -> None:
     train_csv = DATASET_DIR / "UNSW_NB15_training-set.csv"
     test_csv = DATASET_DIR / "UNSW_NB15_testing-set.csv"
-
     download_file(MIRRORS["train"], train_csv)
     download_file(MIRRORS["test"], test_csv)
 
     X_train, y_train, X_test, y_test, test_cats = load_and_preprocess(train_csv, test_csv)
-    print(
-        f"[data] Train={X_train.shape} (attack={int(y_train.sum())}, normal={int((y_train==0).sum())}) | "
-        f"Test={X_test.shape} (attack={int(y_test.sum())}, normal={int((y_test==0).sum())})"
+
+    rf_default = lambda: RandomForestClassifier(
+        n_estimators=60, max_depth=20, min_samples_leaf=3, n_jobs=-1, random_state=42
+    )
+    rf_balanced = lambda: RandomForestClassifier(
+        n_estimators=60, max_depth=20, min_samples_leaf=3,
+        class_weight="balanced", n_jobs=-1, random_state=42
+    )
+    hgb_balanced = lambda: HistGradientBoostingClassifier(
+        max_iter=200, max_depth=12, learning_rate=0.08,
+        min_samples_leaf=20, class_weight="balanced", random_state=42
     )
 
-    print("[eval] Training lightweight RF (60 trees, max_depth=20, min_samples_leaf=3) on full 42 features...")
-    clf_full, metrics_full = evaluate_rf(X_train, y_train, X_test, y_test, test_cats)
+    print("[1/4] RF (42 full features, default threshold 0.50)...")
+    clf_full, metrics_full = evaluate_model(rf_default, X_train, y_train, X_test, y_test, test_cats, threshold=0.50)
 
-    # Top-23 feature selection (matching SentinelIQ's 23-feature lightweight host footprint)
     importances = pd.Series(clf_full.feature_importances_, index=X_train.columns).sort_values(ascending=False)
     top23_cols = list(importances.head(23).index)
-    print(f"[eval] Retraining lightweight RF on Top-23 selected features: {top23_cols[:8]} ...")
-    _, metrics_top23 = evaluate_rf(
-        X_train[top23_cols], y_train, X_test[top23_cols], y_test, test_cats
-    )
+    X_tr23, X_te23 = X_train[top23_cols], X_test[top23_cols]
+
+    print("[2/4] RF (Top-23 features, default threshold 0.50)...")
+    _, metrics_top23 = evaluate_model(rf_default, X_tr23, y_train, X_te23, y_test, test_cats, threshold=0.50)
+
+    print("[3/4] RF (Top-23 features, balanced + val-calibrated threshold)...")
+    th_rf_bal = calibrate_threshold_on_train_val(rf_balanced, X_tr23, y_train)
+    _, metrics_rf_bal = evaluate_model(rf_balanced, X_tr23, y_train, X_te23, y_test, test_cats, threshold=th_rf_bal)
+
+    print("[4/4] HistGradientBoosting (Top-23 features, balanced + val-calibrated threshold)...")
+    th_hgb = calibrate_threshold_on_train_val(hgb_balanced, X_tr23, y_train)
+    _, metrics_hgb = evaluate_model(hgb_balanced, X_tr23, y_train, X_te23, y_test, test_cats, threshold=th_hgb)
 
     report = {
         "dataset": "UNSW-NB15 (Official Train/Test Split)",
-        "model_config": {
-            "algorithm": "RandomForestClassifier",
-            "n_estimators": 60,
-            "max_depth": 20,
-            "min_samples_leaf": 3,
-            "random_state": 42,
-        },
+        "leakage_control": "Categorical encoding and threshold calibration fitted strictly on train / 15% train-val split.",
         "full_42_features": metrics_full,
-        "top_23_features": {
-            **metrics_top23,
-            "selected_features": top23_cols,
-        },
+        "top_23_features": {**metrics_top23, "selected_features": top23_cols},
+        "top_23_rf_balanced_calibrated": metrics_rf_bal,
+        "top_23_hgb_balanced_calibrated": metrics_hgb,
     }
 
     RESULTS_PATH.parent.mkdir(parents=True, exist_ok=True)
     RESULTS_PATH.write_text(json.dumps(report, indent=2), encoding="utf-8")
-    print(f"\n[done] Saved UNSW-NB15 results to {RESULTS_PATH}")
-    print(
-        f"  Full-42 : Acc={metrics_full['accuracy']:.4f} | Prec={metrics_full['precision']:.4f} | "
-        f"Rec={metrics_full['recall']:.4f} | F1={metrics_full['f1_attack']:.4f} | "
-        f"AUC={metrics_full['roc_auc']:.4f} | FPR={metrics_full['fpr']:.4f}"
-    )
-    print(
-        f"  Top-23  : Acc={metrics_top23['accuracy']:.4f} | Prec={metrics_top23['precision']:.4f} | "
-        f"Rec={metrics_top23['recall']:.4f} | F1={metrics_top23['f1_attack']:.4f} | "
-        f"AUC={metrics_top23['roc_auc']:.4f} | FPR={metrics_top23['fpr']:.4f}"
-    )
+
+    print("\n=== UNSW-NB15 Leak-Free Comparison ===")
+    for name, m in [
+        ("RF-42 (default 0.50)       ", metrics_full),
+        ("RF-23 (default 0.50)       ", metrics_top23),
+        (f"RF-23 (bal, th={th_rf_bal:.2f})      ", metrics_rf_bal),
+        (f"HGB-23 (bal, th={th_hgb:.2f})     ", metrics_hgb),
+    ]:
+        print(
+            f"  {name}: Acc={m['accuracy']*100:.2f}% | Prec={m['precision']*100:.2f}% | "
+            f"Rec={m['recall']*100:.2f}% | F1={m['f1_attack']*100:.2f}% | "
+            f"MacroF1={m['f1_macro']*100:.2f}% | AUC={m['roc_auc']:.4f} | "
+            f"FPR={m['fpr']*100:.2f}% | Med={m['single_flow_latency_ms']['median']:.2f}ms"
+        )
 
 
 if __name__ == "__main__":
