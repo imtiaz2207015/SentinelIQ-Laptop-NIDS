@@ -76,10 +76,10 @@ def collect_report(container: str, user: str, dbname: str, days: float, since_is
     blocks = run_psql_json(
         container, user, dbname,
         f"""
-        SELECT ip, status, source, created_at
+        SELECT ip, status, source, blocked_at
         FROM blocked_ips
-        WHERE created_at >= '{start_dt.strftime('%Y-%m-%dT%H:%M:%SZ')}'
-           OR created_at >= '{start_str}'
+        WHERE blocked_at >= '{start_dt.strftime('%Y-%m-%dT%H:%M:%SZ')}'
+           OR blocked_at >= '{start_str}'
         """,
     )
 
