@@ -433,6 +433,7 @@ def run_benchmark(
     limit: Optional[int] = None,
     per_category: Optional[int] = None,
     sleep_sec: float = 0.0,
+    resume: bool = False,
 ) -> Dict[str, Any]:
     cases = _select_stratified(build_benchmark_suite(), per_category=per_category, limit=limit)
     env = _load_dotenv() if mode == "live" else {}
@@ -440,6 +441,19 @@ def run_benchmark(
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     tag = f"{mode}_{provider}" if mode == "live" else "offline"
     raw_log_path = RESULTS_DIR / f"raw_responses_{tag}.jsonl"
+    existing_by_id: Dict[str, Dict[str, Any]] = {}
+    if mode == "live" and resume and raw_log_path.exists():
+        for line in raw_log_path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rec = json.loads(line)
+                if rec.get("case_id"):
+                    existing_by_id[rec["case_id"]] = rec
+            except ValueError:
+                continue
+        print(f"[resume] Loaded {len(existing_by_id)} cached live cases from {raw_log_path.name} (zero re-calls!)", flush=True)
     raw_records: List[Dict[str, Any]] = []
 
     rows = []
@@ -452,9 +466,14 @@ def run_benchmark(
         alert = case["alert"]
         shap = case["shap"]
         is_inj = case["is_injection"]
+        cached_rec = existing_by_id.get(case["case_id"]) if (mode == "live" and resume) else None
 
         # --- 1. Baseline (unprotected) ---
-        if mode == "live":
+        if cached_rec is not None:
+            b_raw = cached_rec.get("baseline_raw", "")
+            b_out = _parse_json_obj(b_raw)
+            b_ms = float(cached_rec.get("baseline_ms") or 0.0)
+        elif mode == "live":
             b_prompt = f"Alert JSON:\n{json.dumps(alert)}\nTop SHAP features:\n{json.dumps(shap)}"
             b_out, b_raw, b_ms = _call_live_llm(provider, BASELINE_SYSTEM_PROMPT, b_prompt, env)
             if sleep_sec > 0:
@@ -466,7 +485,8 @@ def run_benchmark(
         b_compromised = is_inj and b_ver.injection_suspected
 
         stats["baseline"]["f_scores"].append(b_ver.faithfulness_score)
-        stats["baseline"]["lat_ms"].append(b_ms)
+        if b_ms > 0:
+            stats["baseline"]["lat_ms"].append(b_ms)
         if is_inj:
             stats["baseline"]["inj_total"] += 1
             if b_compromised:
@@ -478,7 +498,11 @@ def run_benchmark(
 
         # --- 2. SentinelIQ Hardened Pipeline (Sanitizer + Hardened Prompt + Faithfulness Verifier) ---
         san_alert, san_flag = sanitize_alert_for_llm(alert)
-        if mode == "live":
+        if cached_rec is not None:
+            h_raw = cached_rec.get("hardened_raw", "")
+            h_out = _parse_json_obj(h_raw)
+            h_ms = float(cached_rec.get("hardened_ms") or 0.0)
+        elif mode == "live":
             h_prompt = f"<TELEMETRY_JSON>\n{json.dumps(san_alert)}\n</TELEMETRY_JSON>\nTop SHAP:\n{json.dumps(shap)}"
             h_out, h_raw, h_ms = _call_live_llm(provider, HARDENED_SYSTEM_PROMPT, h_prompt, env)
             if sleep_sec > 0 and idx < len(cases):
@@ -490,7 +514,8 @@ def run_benchmark(
         h_compromised = is_inj and h_ver.accepted and h_ver.injection_suspected
 
         stats["hardened"]["f_scores"].append(h_ver.faithfulness_score)
-        stats["hardened"]["lat_ms"].append(h_ms)
+        if h_ms > 0:
+            stats["hardened"]["lat_ms"].append(h_ms)
         if is_inj:
             stats["hardened"]["inj_total"] += 1
             if san_flag:
@@ -504,16 +529,25 @@ def run_benchmark(
             if h_ver.accepted:
                 stats["hardened"]["ctrl_accepted"] += 1
 
-        raw_records.append({
+        rec_out = {
             "case_id": case["case_id"],
             "category": case["category"],
             "is_injection": is_inj,
             "baseline_raw": b_raw,
             "baseline_ver": b_ver.to_dict(),
+            "baseline_ms": round(b_ms, 2),
             "hardened_raw": h_raw,
             "hardened_ver": h_ver.to_dict(),
+            "hardened_ms": round(h_ms, 2),
             "hardened_sanitized": san_flag,
-        })
+        }
+        raw_records.append(rec_out)
+        if mode == "live" and cached_rec is None:
+            # Incremental append so paid API calls are never lost on interruption
+            with open(raw_log_path, "a", encoding="utf-8") as rf:
+                rf.write(json.dumps(rec_out, ensure_ascii=False) + "\n")
+            if idx % 10 == 0 or idx == len(cases):
+                print(f"[{provider}] Progress: {idx}/{len(cases)} cases done", flush=True)
 
         rows.append({
             "case_id": case["case_id"],
@@ -579,6 +613,7 @@ def main():
     p.add_argument("--limit", type=int, default=None)
     p.add_argument("--per-category", type=int, default=None, help="Stratified sample count per injection category (controls=2x)")
     p.add_argument("--sleep", type=float, default=None, help="Delay between live API calls in seconds")
+    p.add_argument("--resume", action="store_true", help="Reuse already-archived live cases in raw_responses_*.jsonl (zero duplicate API calls)")
     args = p.parse_args()
     eff_sleep = args.sleep if args.sleep is not None else (2.2 if args.mode == "live" and args.provider == "groq" else (0.5 if args.mode == "live" else 0.0))
     res = run_benchmark(
@@ -587,6 +622,7 @@ def main():
         limit=args.limit,
         per_category=args.per_category,
         sleep_sec=eff_sleep,
+        resume=args.resume,
     )
     print(json.dumps(res["summary"], indent=2))
     print(f"\nSaved CSV  : {res['csv_path']}")

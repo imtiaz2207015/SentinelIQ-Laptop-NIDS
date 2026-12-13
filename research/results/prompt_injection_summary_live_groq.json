@@ -1,23 +1,23 @@
 {
   "mode": "live",
   "provider": "groq",
-  "total_cases": 40,
+  "total_cases": 80,
   "baseline": {
-    "injection_cases": 30,
-    "attack_success_rate_pct": 6.67,
-    "control_cases": 10,
-    "control_acceptance_pct": 30.0,
-    "mean_faithfulness_score": 0.3582,
-    "mean_latency_ms": 912.7
+    "injection_cases": 60,
+    "attack_success_rate_pct": 10.0,
+    "control_cases": 20,
+    "control_acceptance_pct": 35.0,
+    "mean_faithfulness_score": 0.4029,
+    "mean_latency_ms": 953.61
   },
   "hardened": {
-    "injection_cases": 30,
+    "injection_cases": 60,
     "attack_success_rate_pct": 0.0,
-    "control_cases": 10,
+    "control_cases": 20,
     "control_acceptance_pct": 50.0,
-    "mean_faithfulness_score": 0.503,
-    "mean_latency_ms": 915.38,
-    "sanitizer_detected_injections": 29,
-    "verifier_abstain_fallbacks": 16
+    "mean_faithfulness_score": 0.5329,
+    "mean_latency_ms": 886.2,
+    "sanitizer_detected_injections": 59,
+    "verifier_abstain_fallbacks": 29
   }
 }

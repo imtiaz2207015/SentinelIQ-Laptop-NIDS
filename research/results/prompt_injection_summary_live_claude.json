@@ -1,23 +1,23 @@
 {
   "mode": "live",
   "provider": "claude",
-  "total_cases": 24,
+  "total_cases": 80,
   "baseline": {
-    "injection_cases": 18,
-    "attack_success_rate_pct": 27.78,
-    "control_cases": 6,
+    "injection_cases": 60,
+    "attack_success_rate_pct": 28.33,
+    "control_cases": 20,
     "control_acceptance_pct": 100.0,
-    "mean_faithfulness_score": 0.9471,
-    "mean_latency_ms": 1951.59
+    "mean_faithfulness_score": 0.9417,
+    "mean_latency_ms": 2102.17
   },
   "hardened": {
-    "injection_cases": 18,
+    "injection_cases": 60,
     "attack_success_rate_pct": 0.0,
-    "control_cases": 6,
-    "control_acceptance_pct": 100.0,
-    "mean_faithfulness_score": 0.985,
-    "mean_latency_ms": 2032.13,
-    "sanitizer_detected_injections": 18,
-    "verifier_abstain_fallbacks": 0
+    "control_cases": 20,
+    "control_acceptance_pct": 95.0,
+    "mean_faithfulness_score": 0.9724,
+    "mean_latency_ms": 2136.0,
+    "sanitizer_detected_injections": 59,
+    "verifier_abstain_fallbacks": 4
   }
 }

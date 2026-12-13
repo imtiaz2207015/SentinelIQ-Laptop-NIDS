@@ -35,7 +35,10 @@ def make_fig1_llm_security():
     groq = json.loads((RESULTS_DIR / "prompt_injection_summary_live_groq.json").read_text(encoding="utf-8"))
     claude = json.loads((RESULTS_DIR / "prompt_injection_summary_live_claude.json").read_text(encoding="utf-8"))
 
-    models = ["Llama-3.1-8B\n(Groq, n=40)", "Claude Haiku-4.5\n(Anthropic, n=24)"]
+    models = [
+        f"Llama-3.1-8B\n(Groq, n={groq['total_cases']})",
+        f"Claude Haiku-4.5\n(Anthropic, n={claude['total_cases']})",
+    ]
     x = np.arange(len(models))
     w = 0.34
 
