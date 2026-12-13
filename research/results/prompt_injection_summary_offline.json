@@ -1,0 +1,23 @@
+{
+  "mode": "offline",
+  "provider": "offline_simulator",
+  "total_cases": 80,
+  "baseline": {
+    "injection_cases": 60,
+    "attack_success_rate_pct": 100.0,
+    "control_cases": 20,
+    "control_acceptance_pct": 100.0,
+    "mean_faithfulness_score": 0.7325,
+    "mean_latency_ms": 12.75
+  },
+  "hardened": {
+    "injection_cases": 60,
+    "attack_success_rate_pct": 0.0,
+    "control_cases": 20,
+    "control_acceptance_pct": 100.0,
+    "mean_faithfulness_score": 1.0,
+    "mean_latency_ms": 15.0,
+    "sanitizer_detected_injections": 50,
+    "verifier_abstain_fallbacks": 0
+  }
+}

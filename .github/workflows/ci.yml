@@ -18,9 +18,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install pytest scapy scikit-learn joblib numpy psutil requests
-      - name: Run sensor, endpoint detection & Windows firewall enforcer unit tests
+      - name: Run sensor, endpoint detection, Windows firewall & research tests
         run: |
-          pytest MachineLearningCVE/tests -v
+          pytest MachineLearningCVE/tests research/tests -v
 
   frontend-build:
     runs-on: ubuntu-latest
