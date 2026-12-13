@@ -1,0 +1,44 @@
+{
+  "pipeline_latency_ms": {
+    "flow_feature_extraction": {
+      "n": 200,
+      "mean_ms": 0.0892,
+      "median_ms": 0.075,
+      "p95_ms": 0.1508,
+      "p99_ms": 0.2729
+    },
+    "rf_23_inference": {
+      "n": 200,
+      "mean_ms": 47.4238,
+      "median_ms": 45.9088,
+      "p95_ms": 59.7614,
+      "p99_ms": 66.8997
+    },
+    "rule_detectors_arp_dns": {
+      "n": 200,
+      "mean_ms": 0.1479,
+      "median_ms": 0.1406,
+      "p95_ms": 0.1975,
+      "p99_ms": 0.2108
+    },
+    "sanitizer_and_faithfulness_verifier": {
+      "n": 200,
+      "mean_ms": 0.3763,
+      "median_ms": 0.3572,
+      "p95_ms": 0.5161,
+      "p99_ms": 0.5486
+    },
+    "windows_enforcer_reconcile_dryrun": {
+      "n": 200,
+      "mean_ms": 0.0451,
+      "median_ms": 0.0405,
+      "p95_ms": 0.0657,
+      "p99_ms": 0.0767
+    },
+    "total_local_detection_and_verification_median_ms": 46.4816
+  },
+  "real_world_host_fp_audit": {
+    "available": false
+  },
+  "lockout_safeguard_self_blocks": 0
+}

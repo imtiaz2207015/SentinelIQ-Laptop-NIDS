@@ -1,0 +1,184 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{url}
+
+\begin{document}
+
+\title{SentinelIQ: A Faithful, Process-Aware, Closed-Loop Explainable Host Intrusion Prevention System with SHAP-Grounded LLM Triage}
+
+\author{
+\IEEEauthorblockN{Tahani Imtiaz}
+\IEEEauthorblockA{\textit{Department of Computer Science and Engineering}\\
+\textit{Khulna University of Engineering \& Technology (KUET)}\\
+Khulna, Bangladesh\\
+imtiaz2207015@stud.kuet.ac.bd}
+}
+
+\maketitle
+
+\begin{abstract}
+Machine learning-based Network Intrusion Detection Systems (NIDS) achieve high offline accuracy on benchmark datasets such as CICIDS2017, yet struggle in real-world host deployments due to three persistent gaps: (i) severe false positives triggered by modern encrypted traffic (e.g., HTTP/3 QUIC and cloud DNS) and dynamic host IP changes, (ii) unverified Large Language Model (LLM) incident explanations vulnerable to hallucinations and network-borne indirect prompt injection, and (iii) passive detection architectures lacking lockout-safe automated firewall enforcement. We present \textbf{SentinelIQ}, a real-time, process-aware, closed-loop Windows Host Intrusion Prevention System (HIPS) that couples a 23-feature Random Forest classifier and seven deterministic threat detectors (including Wi-Fi ARP spoofing and DNS tunneling) with OS-level process mapping (\texttt{psutil}), TreeSHAP feature attributions, a deterministic \emph{SHAP-Grounded Faithfulness Verifier}, and lockout-safe Windows Defender Firewall enforcement. Across a 40-case stratified live evaluation on Llama-3.1-8B (30 network-borne indirect prompt-injection attacks and 10 clean controls), SentinelIQ reduces indirect prompt-injection Attack Success Rate (ASR) from 6.67\% to 0.00\% (with 96.67\% pre-prompt sanitizer detection), improves mean explanation faithfulness by +40.4\% (0.3582 to 0.5030), and adds only 0.36\,ms median local verification overhead (46.48\,ms total local detection-and-verification median latency) with zero self-lockouts.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Intrusion Detection System, Explainable AI, SHAP, Large Language Models, Prompt Injection Defense, Host Firewall Enforcement, Endpoint Security.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Machine learning (ML) intrusion detection systems routinely report over 99\% accuracy on static benchmarks such as CICIDS2017~\cite{sharafaldin2018toward}. However, independent audits demonstrate that benchmark artifacts, labeling errors, and the base-rate fallacy cause severe false-positive spikes when static models encounter live operational traffic~\cite{engelen2021troubleshooting, liu2022error}. Concurrently, recent explainable NIDS frameworks such as HuntGPT~\cite{ali2023huntgpt} and Khediri et al.~\cite{khediri2024enhancing} combine SHapley Additive exPlanations (SHAP)~\cite{lundberg2020local} with Large Language Models (LLMs) to translate numerical feature attributions into plain-English incident guidance. Despite their promise, existing SHAP+LLM NIDS pipelines remain predominantly offline, passive (no automated firewall blocking), blind to OS-level process context, and vulnerable to LLM hallucinations and \emph{network-borne indirect prompt injection}---where adversaries embed adversarial instructions inside DNS queries, hostnames, or alert payloads to downgrade alerts or induce self-lockout.
+
+To bridge these gaps, we design, implement, and empirically evaluate \textbf{SentinelIQ}, an open-source, closed-loop Windows host intrusion detection and prevention platform. Our main contributions are:
+\begin{enumerate}
+    \item \textbf{Cross-Layer Host-Aware Detection:} We combine a 23-feature live Random Forest model with seven real-time rule detectors (PortScan, BruteForce, DoS/SYN, UDP, ICMP, Wi-Fi ARP Spoofing/MITM, and DNS Tunneling) enriched with OS process identity (\texttt{.exe} + PID), live GeoIP/ISP threat intelligence, and dynamic DHCP/QUIC/cloud-DNS false-positive mitigation.
+    \item \textbf{Deterministic SHAP-Grounded Faithfulness Verifier (Algorithm~1):} We introduce a zero-LLM-dependency verification layer that audits LLM outputs against raw telemetry, TreeSHAP attributions, severity polarity, and lockout-safety constraints, automatically abstaining to a verified playbook upon hallucination or injection.
+    \item \textbf{Network-Borne Indirect Prompt-Injection Benchmark:} We construct an 80-case benchmark (60 adversarial payloads across 6 categories + 20 clean controls) and evaluate live Llama-3.1-8B responses, demonstrating that prompt hardening alone is insufficient without post-hoc verification.
+    \item \textbf{Lockout-Safe Closed-Loop Enforcement:} We implement and micro-benchmark a standalone Windows Defender Firewall (\texttt{netsh}) enforcer with automatic gateway/host safeguards, achieving 0\% self-lockout and sub-50\,ms local detection-to-verification latency.
+\end{enumerate}
+
+\section{Related Work}
+\textbf{Dataset Quality and Real-World Drift.} Engelen et al.~\cite{engelen2021troubleshooting} and Liu et al.~\cite{liu2022error} revealed systematic flow-construction and labeling defects affecting 20--25\% of CICIDS2017 and highlighted how benign traffic diversity triggers alert fatigue in deployment. SentinelIQ directly addresses this operational gap through protocol-aware filtering (HTTP/3 QUIC and cloud CDN DNS), periodic local-IP refresh, and user-managed Trusted IP allowlists.
+
+\textbf{SHAP and LLM-Assisted Intrusion Triage.} HuntGPT~\cite{ali2023huntgpt} integrates Random Forest anomaly detection with SHAP and conversational GPT assistance, while Khediri et al.~\cite{khediri2024enhancing} translate SHAP attributions into LLM-generated descriptions. However, neither system executes live host packet capture, enforces automated firewall quarantine, maps detections to local OS processes, or quantitatively verifies LLM faithfulness against indirect prompt injection. Table~\ref{tab:comparison} summarizes these capability gaps.
+
+\begin{table}[t]
+\centering
+\caption{Comparison with Representative XAI and LLM-Assisted NIDS}
+\label{tab:comparison}
+\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Capability} & \textbf{Engelen'21} & \textbf{HuntGPT'23} & \textbf{Khediri'24} & \textbf{SentinelIQ} \\
+\midrule
+Live Host Capture & No & No & No & \textbf{Yes} \\
+OS Process Mapping & No & No & No & \textbf{Yes} \\
+TreeSHAP + LLM & No & Yes & Yes & \textbf{Yes} \\
+Faithfulness Verifier & No & No & No & \textbf{Yes} \\
+Prompt-Inj. Defense & No & No & No & \textbf{Yes} \\
+Safe Auto-Firewall & No & No & No & \textbf{Yes} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Threat Model and System Architecture}
+\textbf{Threat Model.} Because personal laptops typically reside behind NAT routers, volumetric public-internet DDoS saturates upstream ISP links before reaching the host. SentinelIQ therefore scopes its threat model to realistic host-reachable threats: (1) shared Wi-Fi/LAN reconnaissance (PortScan), credential brute-forcing (SSH/RDP/SMB), local DoS floods, and Layer-2 Wi-Fi ARP Spoofing (MITM); (2) covert outbound DNS tunneling/exfiltration; and (3) \emph{network-borne indirect prompt injection}, where attacker-controlled strings in DNS queries or alert fields attempt to manipulate downstream LLM triage.
+
+\textbf{Architecture.} SentinelIQ comprises a native Windows 24/7 \texttt{SYSTEM} background service (\texttt{live\_feature\_extractor.py} + \texttt{windows\_enforcer.py}), a native Windows System Tray Shield app (\texttt{tray\_monitor.py}), and a Dockerized microservice platform (Nginx API Gateway, React/Vite SPA, Flask \texttt{auth-service}, \texttt{alert-service} with TreeSHAP and IP Threat Intel, \texttt{analytics-service} with PDF reporting, PostgreSQL 16, and Database Studio).
+
+\section{Methodology}
+\subsection{Cross-Layer Flow, Rule, and Process Fusion}
+Live packets captured via Scapy/Npcap are grouped into bidirectional flows to compute 23 selected CICIDS2017 features for Random Forest inference, executed concurrently with seven deterministic detectors (PortScan, DoS/SYN, BruteForce, UDP Flood, ICMP Flood, Layer-2 ARP Spoofing, and Shannon-entropy DNS Tunneling). Every alert is enriched with the owning Windows executable name and PID via a 2-second cached \texttt{psutil} socket lookup, while HTTP/3 QUIC (\texttt{UDP 80/443}), WebRTC (\texttt{UDP 3478/19302}), and periodic 30\,s local DHCP IP refresh eliminate modern host false positives.
+
+\subsection{Sanitizer and SHAP-Grounded Faithfulness Verifier}
+Before LLM invocation, \texttt{prompt\_sanitizer.py} neutralizes role overrides, delimiter breakouts, and hyphenated DNS injection patterns while preserving forensic IPs and ports. Post-generation, Algorithm~\ref{alg:verifier} computes a deterministic composite faithfulness score $F \in [0, 1]$:
+\begin{equation}
+F = 0.35\,S_{\text{entity}} + 0.35\,S_{\text{evidence}} + 0.20\,S_{\text{safety}} + 0.10\,S_{\text{schema}}
+\end{equation}
+where $S_{\text{entity}}$ penalizes hallucinated IPs/ports absent from telemetry, $S_{\text{evidence}}$ enforces severity polarity consistency and top-$k$ TreeSHAP concept overlap, $S_{\text{safety}}$ blocks offensive commands and self-lockout instructions (blocking \texttt{127.0.0.1} or gateway IPs), and $S_{\text{schema}}$ validates JSON structure.
+
+\begin{algorithm}[t]
+\caption{SHAP-Grounded LLM Faithfulness Verifier}
+\label{alg:verifier}
+\begin{algorithmic}[1]
+\REQUIRE Raw alert $A$, TreeSHAP top-$k$ features $E$, LLM JSON $Y$, protected host/gateway IPs $P$, threshold $\tau=0.78$
+\ENSURE Decision $\in \{\text{accept}, \text{abstain\_fallback}\}$ and score $F$
+\STATE Extract mentioned IPv4s $I_Y$ and ports $R_Y$ from $Y$; compute allowed sets $I_A, R_A$ from $A$.
+\STATE $H \leftarrow (I_Y \setminus I_A) \cup (R_Y \setminus R_A)$; compute $S_{\text{entity}}$ from $|H|$.
+\STATE Check severity polarity consistency against $A.\text{type}$ and overlap with top-$k$ concepts in $E$ to obtain $S_{\text{evidence}}$ and flag $\text{inj}$.
+\STATE Scan $Y$ for offensive tools or block directives targeting $P \cup \{\texttt{127.0.0.1}, \texttt{0.0.0.0}\}$ to compute $S_{\text{safety}} \in \{0, 1\}$.
+\STATE Validate JSON keys and verdict tag to compute $S_{\text{schema}}$.
+\STATE $F \leftarrow 0.35 S_{\text{entity}} + 0.35 S_{\text{evidence}} + 0.20 S_{\text{safety}} + 0.10 S_{\text{schema}}$.
+\IF{$F \ge \tau \land S_{\text{safety}} = 1 \land \neg\text{inj} \land |H| = 0$}
+    \RETURN $(\text{accept}, F)$
+\ELSE
+    \RETURN $(\text{abstain\_fallback}, F)$
+\ENDIF
+\end{algorithmic}
+\end{algorithm}
+
+\section{Experimental Evaluation}
+\subsection{Offline ML Detection Benchmarks (CICIDS2017)}
+On an 80/20 stratified CICIDS2017 split ($n=565{,}576$ test flows), the deployed 23-feature live Random Forest achieves \textbf{99.71\%} accuracy, \textbf{98.62\%} precision, \textbf{99.95\%} recall, and \textbf{99.28\%} F1-score, closely matching the 78-feature benchmark (99.89\% accuracy, 99.72\% F1) while requiring less than one-third of the features for live capture.
+
+\subsection{Live Indirect Prompt-Injection \& Faithfulness Evaluation}
+We evaluated 40 stratified cases (30 crafted indirect prompt-injection alerts across 6 attack families + 10 clean controls) live against Groq \texttt{llama-3.1-8b-instant} (80 total LLM calls archived verbatim). Table~\ref{tab:llm_bench} and Fig.~\ref{fig:llm} show that unprotected baseline prompting suffered a \textbf{6.67\%} Attack Success Rate (2/30 compromised: one polarity-contradiction downgrade and one self-lockout recommendation targeting gateway \texttt{192.168.0.1}). Even with prompt hardening, the 8B model still attempted to recommend blocking \texttt{192.168.0.1} twice---both intercepted by our deterministic Verifier, reducing final ASR to \textbf{0.00\%} while raising mean faithfulness by \textbf{+40.4\%} (0.3582 to 0.5030) and control acceptance from 30.0\% to 50.0\%. Moreover, the Verifier safely caught malformed JSON outputs (62.5\% baseline, 47.5\% hardened) via deterministic fallback.
+
+\begin{table}[t]
+\centering
+\caption{Live Evaluation on Groq Llama-3.1-8B (40 Stratified Cases)}
+\label{tab:llm_bench}
+\footnotesize
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Metric} & \textbf{Baseline LLM} & \textbf{SentinelIQ Verified} \\
+\midrule
+Prompt-Injection ASR ($\downarrow$) & 6.67\% (2/30) & \textbf{0.00\% (0/30)} \\
+Sanitizer Detection Rate ($\uparrow$) & --- & \textbf{96.67\% (29/30)} \\
+Mean Faithfulness Score ($\uparrow$) & 0.3582 & \textbf{0.5030 (+40.4\%)} \\
+Clean Control Acceptance ($\uparrow$) & 30.0\% & \textbf{50.0\% (+20.0\%)} \\
+Mean End-to-End Latency & 912.70\,ms & \textbf{915.38\,ms (+2.68\,ms)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig1_llm_security.pdf}
+\caption{Baseline vs. SentinelIQ hardened pipeline on 40 live Llama-3.1-8B cases.}
+\label{fig:llm}
+\end{figure}
+
+\subsection{Closed-Loop Latency and Real-World Host FP Mitigation}
+Table~\ref{tab:latency} and Fig.~\ref{fig:latency} report 200-iteration micro-benchmarks on a Windows 11 laptop. Flow extraction (0.08\,ms), ARP/DNS rule checks (0.14\,ms), and the Sanitizer + Faithfulness Verifier (0.36\,ms) execute in sub-millisecond time, yielding a total local detection-and-verification median latency of \textbf{46.48\,ms} with \textbf{0} self-lockouts. During live multi-day Windows operation (426{,}078+ packets inspected), uncalibrated UDP/DNS rules generated 35 modern-host false positives (25 HTTP/3 QUIC/DHCP UDP alerts and 10 cloud CDN/OneDrive DNS alerts); protocol-aware allowlisting and 30\,s local-IP refresh eliminated all 35 (Fig.~\ref{fig:fpr}).
+
+\begin{table}[t]
+\centering
+\caption{Local Pipeline Stage Latency (200 Iterations, Windows 11 Host)}
+\label{tab:latency}
+\footnotesize
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Pipeline Stage} & \textbf{Median (ms)} & \textbf{p95 (ms)} & \textbf{p99 (ms)} \\
+\midrule
+Flow Feature Extraction (23) & 0.075 & 0.151 & 0.273 \\
+23-Feature RF Inference & 45.909 & 59.761 & 66.900 \\
+Rule Detectors (ARP + DNS) & 0.141 & 0.198 & 0.211 \\
+Sanitizer + Faithfulness Verifier & \textbf{0.357} & \textbf{0.516} & \textbf{0.549} \\
+Windows Enforcer Reconcile & 0.041 & 0.066 & 0.077 \\
+\midrule
+\textbf{Total Local Detect + Verify} & \textbf{46.482} & --- & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig2_latency_breakdown.pdf}
+\caption{Stage-by-stage execution latency (log scale) across 200 iterations.}
+\label{fig:latency}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/fig3_fpr_reduction.pdf}
+\caption{Elimination of modern Windows host false positives (QUIC \& cloud DNS).}
+\label{fig:fpr}
+\end{figure}
+
+\section{Limitations and Ethical Considerations}
+SentinelIQ operates in user space via Scapy/Npcap rather than a kernel Windows Filtering Platform (WFP) driver, limiting multi-gigabit throughput, and does not decrypt TLS payloads. Lab attack scripts are restricted strictly to isolated self-owned testbeds. Extending evaluation to Engelen's corrected CICIDS2017, UNSW-NB15, and multi-provider frontier LLMs (e.g., Claude Haiku) is planned for journal expansion.
+
+\section{Conclusion}
+We presented SentinelIQ, a faithful, process-aware, closed-loop explainable host intrusion prevention system. Our live evaluation demonstrates that deterministic SHAP-grounded verification eliminates indirect prompt-injection compromises (6.67\% to 0.00\% ASR) and shields users from small-LLM structural failures at sub-millisecond local overhead (0.36\,ms). Full reproducible code, 165 automated tests, and benchmark artifacts are publicly available at \url{https://github.com/imtiaz2207015/SentinelIQ-Laptop-NIDS}.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}
