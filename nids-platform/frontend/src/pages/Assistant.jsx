@@ -263,10 +263,36 @@ export default function Assistant() {
         {res && (
           <div className="as-res">
             <div className="as-res-meta">
-              <span className={'as-from mono' + (res.source === 'claude' ? ' claude' : '')}>
-                {res.source === 'claude' ? 'Explained by Claude AI' : 'Built-in Security Playbook'}
-                {res.cached ? ' · saved' : ''}
-              </span>
+              <div className="as-res-badges">
+                <span className={'as-from mono' + (res.source === 'claude' ? ' claude' : res.source === 'verified_fallback' ? ' fallback' : '')}>
+                  {res.source === 'claude'
+                    ? 'Explained by Claude AI'
+                    : res.source === 'verified_fallback'
+                      ? 'Verified Playbook Fallback'
+                      : 'Built-in Security Playbook'}
+                  {res.cached ? ' · saved' : ''}
+                </span>
+                {res.verification && (
+                  <span
+                    className={'as-verify-pill mono ' + (res.verification.accepted ? 'ok' : 'blocked')}
+                    title={
+                      `Faithfulness F=${Number(res.verification.faithfulness_score ?? 1).toFixed(2)} | ` +
+                      `Entity=${Number(res.verification.entity_score ?? 1).toFixed(2)} | ` +
+                      `Evidence=${Number(res.verification.evidence_score ?? 1).toFixed(2)} | ` +
+                      `Safety=${Number(res.verification.safety_score ?? 1).toFixed(2)}`
+                    }
+                  >
+                    {res.verification.accepted
+                      ? `✓ SHAP-Verified (F=${Number(res.verification.faithfulness_score ?? 1).toFixed(2)})`
+                      : `🛡 Injection/Hallucination Guard (F=${Number(res.verification.faithfulness_score ?? 0).toFixed(2)})`}
+                  </span>
+                )}
+                {res.verification?.sanitized_input && (
+                  <span className="as-verify-pill mono warn" title="Adversarial prompt-injection tokens were stripped from raw telemetry before LLM inference">
+                    🛡 Prompt Sanitized
+                  </span>
+                )}
+              </div>
               {res.note && <span className="as-note-inline">{res.note}</span>}
             </div>
 
