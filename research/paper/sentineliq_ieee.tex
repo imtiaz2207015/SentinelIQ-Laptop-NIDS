@@ -26,11 +26,11 @@ imtiaz2207015@stud.kuet.ac.bd}
 \maketitle
 
 \begin{abstract}
-Machine learning-based Network Intrusion Detection Systems (NIDS) achieve high offline accuracy on benchmark datasets, yet struggle in real-world host deployments due to three persistent gaps: (i) false-positive bursts under distribution shift, modern encrypted protocols (HTTP/3 QUIC, cloud DNS), and dynamic host IP changes, (ii) unverified Large Language Model (LLM) incident explanations vulnerable to hallucinations and network-borne indirect prompt injection, and (iii) passive detection architectures lacking lockout-safe automated firewall enforcement. We present \textbf{SentinelIQ}, a real-time, process-aware, closed-loop Windows Host Intrusion Prevention System (HIPS) that couples a lightweight 23-feature Random Forest classifier and seven deterministic threat detectors (including Wi-Fi ARP spoofing and Shannon-entropy DNS tunneling) with OS-level process mapping (\texttt{psutil}), TreeSHAP feature attributions, a deterministic \emph{SHAP-Grounded Faithfulness Verifier}, and lockout-safe Windows Defender Firewall enforcement. Across two public NIDS benchmarks, our 23-feature Random Forest achieves 99.71\% accuracy (99.28\% F1) on CICIDS2017 and preserves full 42-feature performance on UNSW-NB15 (89.23\% attack F1, 0.9811 ROC-AUC, 98.61\% recall). In stratified \emph{live API} evaluations across two distinct LLM families---open-weight \texttt{Llama-3.1-8B} ($n=40$) and commercial \texttt{Claude Haiku-4.5} ($n=24$)---SentinelIQ eliminates indirect prompt-injection compromises entirely, reducing Attack Success Rate (ASR) from 6.67\% to 0.00\% on Llama-3.1-8B and from 27.78\% to 0.00\% on Claude Haiku-4.5 (with 100.0\% clean-control acceptance and 0.9850 mean faithfulness). In a separate \emph{offline deterministic worst-case simulator} stress test ($n=3{,}000$ adaptive cases), the verifier drives 8-family residual ASR to 0.00\% (95\% Wilson CI: [0.00\%, 0.16\%]) at 0.36\,ms median local verification overhead (46.48\,ms total local detection-and-verification latency) and zero self-lockouts.
+Machine learning Network Intrusion Detection Systems (NIDS) achieve high offline accuracy on benchmark datasets, yet struggle in real-world host deployments due to three gaps: (i) false-positive bursts under distribution shift, encrypted protocols (HTTP/3 QUIC, cloud DNS), and DHCP IP changes, (ii) unverified Large Language Model (LLM) incident explanations vulnerable to hallucinations and network-borne indirect prompt injection, and (iii) passive detection architectures lacking lockout-safe automated firewall enforcement. We present \textbf{SentinelIQ}, a real-time, process-aware, closed-loop Windows Host Intrusion Prevention System (HIPS) coupling a 23-feature Random Forest and seven deterministic detectors (including Wi-Fi ARP spoofing and DNS tunneling) with OS process mapping (\texttt{psutil}), TreeSHAP attributions, a deterministic \emph{SHAP-Grounded Faithfulness Verifier}, and lockout-safe Windows Defender Firewall enforcement. Across two public benchmarks, our 23-feature model achieves 99.71\% accuracy (99.28\% F1) on CICIDS2017 and matches full 42-feature performance on UNSW-NB15 (89.23\% attack F1, 0.9811 ROC-AUC, 98.61\% recall). In stratified \emph{live API} evaluations on \texttt{Llama-3.1-8B} ($n=40$) and \texttt{Claude Haiku-4.5} ($n=24$), SentinelIQ reduces indirect prompt-injection Attack Success Rate (ASR) from 6.67\% and 27.78\% respectively to \textbf{0.00\%} (100.0\% control acceptance and 0.9850 faithfulness on Claude). In a separate \emph{offline deterministic simulator} stress test ($n=3{,}000$), residual ASR drops to 0.00\% (95\% CI: [0.00\%, 0.16\%]) at 0.36\,ms median verification overhead (46.48\,ms total local latency) and zero self-lockouts.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Intrusion Detection System, Explainable AI, SHAP, Large Language Models, Prompt Injection Defense, Host Firewall Enforcement, Endpoint Security.
+Intrusion Detection System, Explainable AI, SHAP, Large Language Models, Prompt Injection Defense, Endpoint Security.
 \end{IEEEkeywords}
 
 \section{Introduction}
@@ -75,7 +75,14 @@ Safe Auto-Firewall & No & No & No & \textbf{Yes} \\
 \section{Threat Model and System Architecture}
 \textbf{Threat Model.} Because personal laptops typically reside behind NAT routers, volumetric public-internet DDoS saturates upstream ISP links before reaching the host. SentinelIQ therefore scopes its threat model to realistic host-reachable threats: (1) shared Wi-Fi/LAN reconnaissance (PortScan), credential brute-forcing (SSH/RDP/SMB), local DoS floods, and Layer-2 Wi-Fi ARP Spoofing (MITM); (2) covert outbound DNS tunneling/exfiltration; and (3) \emph{network-borne indirect prompt injection}, where attacker-controlled strings in DNS queries or alert fields attempt to manipulate downstream LLM triage.
 
-\textbf{Architecture.} SentinelIQ comprises a native Windows 24/7 \texttt{SYSTEM} background service (\texttt{live\_feature\_extractor.py} + \texttt{windows\_enforcer.py}), a native Windows System Tray Shield app (\texttt{tray\_monitor.py}), and a Dockerized microservice platform (Nginx API Gateway, React/Vite SPA, Flask \texttt{auth-service}, \texttt{alert-service} with TreeSHAP and IP Threat Intel, \texttt{analytics-service} with PDF reporting, PostgreSQL 16, and Database Studio).
+\textbf{Architecture.} As illustrated in Fig.~\ref{fig:arch}, SentinelIQ comprises a native Windows 24/7 \texttt{SYSTEM} background service (\texttt{live\_feature\_extractor.py} + \texttt{windows\_enforcer.py}), a native Windows System Tray Shield app (\texttt{tray\_monitor.py}), and a Dockerized microservice platform (Nginx API Gateway, React/Vite SPA, Flask \texttt{auth-service}, \texttt{alert-service} with TreeSHAP and IP Threat Intel, \texttt{analytics-service} with PDF reporting, PostgreSQL 16, and Database Studio).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig0_architecture.pdf}
+\caption{End-to-end closed-loop architecture of SentinelIQ: live Windows host packet capture and process attribution feed a dual-layer Prompt Sanitizer and deterministic SHAP-Grounded Faithfulness Verifier (Algorithm~\ref{alg:verifier}) before lockout-safe Windows Defender Firewall enforcement.}
+\label{fig:arch}
+\end{figure*}
 
 \section{Methodology}
 \subsection{Cross-Layer Flow, Rule, and Process Fusion}
@@ -108,6 +115,8 @@ where $S_{\text{entity}}$ penalizes hallucinated IPs/ports absent from telemetry
 \end{algorithmic}
 \end{algorithm}
 
+\textbf{Design Rationale for Weights and Threshold $\tau=0.78$.} Security-critical violations---any unsafe/lockout instruction ($S_{\text{safety}}=0$), any hallucinated IP or port ($|H|>0$), or any polarity/nudge contradiction ($\text{inj}=\text{true}$)---trigger \emph{hard-fail gates} in Line~9 of Algorithm~\ref{alg:verifier} independent of $\tau$. The composite weights ($0.35$ entity, $0.35$ evidence, $0.20$ safety, $0.10$ schema) and threshold $\tau=0.78$ therefore govern explanation quality rather than safety: a safe, hallucination-free response that omits both TreeSHAP evidence ($S_{\text{evidence}}\le 0.35$) and schema tags ($S_{\text{schema}}=0$) scores at most $0.67 < \tau$ and falls back to the verified playbook, whereas grounded responses citing telemetry and SHAP concepts exceed $0.85$ (achieving 100.0\% clean-control acceptance on Claude Haiku-4.5).
+
 \section{Experimental Evaluation}
 \subsection{Multi-Dataset Offline ML Evaluation (CICIDS2017 \& UNSW-NB15)}
 To verify cross-dataset generalization beyond a single benchmark, we evaluated our exact lightweight Random Forest configuration (60 trees, $\text{max\_depth}=20$, $\text{min\_samples\_leaf}=3$) on both CICIDS2017~\cite{sharafaldin2018toward} (80/20 stratified split, $n=565{,}576$ test flows) and the official UNSW-NB15 train/test split~\cite{moustafa2015unswnb15} ($175{,}341$ train / $82{,}332$ test flows, categorical features encoded strictly on the training split to prevent leakage). Table~\ref{tab:ml_datasets} summarizes the results.
@@ -136,7 +145,7 @@ Two empirical insights emerge from Table~\ref{tab:ml_datasets}: (1) \textbf{23-f
 To measure real-world LLM behavior without simulation bias, we evaluated stratified subsets of our 80-case benchmark \emph{live against production LLM APIs} across two contrasting model families: open-weight \texttt{Llama-3.1-8B} via Groq ($n=40$: 30 attacks + 10 clean controls) and commercial \texttt{Claude Haiku-4.5} via Anthropic ($n=24$: 18 attacks + 6 clean controls), archiving all 128 raw API responses verbatim. Table~\ref{tab:llm_bench} and Fig.~\ref{fig:llm} reveal a striking cross-model contrast consistent with BIPIA~\cite{yi2025bipia}:
 \begin{itemize}
     \item \textbf{Llama-3.1-8B (Groq, Live API):} Fast ($\approx 915$\,ms), but suffers high unguided JSON formatting failures (62.5\% baseline, 47.5\% hardened) and a 6.67\% baseline ASR (2/30 attacks: one polarity downgrade and one self-lockout targeting gateway \texttt{192.168.0.1}). Even after prompt hardening, the 8B model twice recommended blocking \texttt{192.168.0.1}---both intercepted by our deterministic Verifier, yielding \textbf{0.00\% ASR} and \textbf{+40.4\%} higher mean faithfulness (0.3582 to 0.5030).
-    \item \textbf{Claude Haiku-4.5 (Anthropic, Live API):} Produces 100\% valid JSON and high baseline faithfulness (0.9471), yet its stronger instruction-following made the unprotected baseline \emph{more} susceptible to indirect prompt injection (\textbf{27.78\% ASR}, 5/18 compromised). SentinelIQ's Sanitizer (18/18 caught) and Verifier reduced ASR to \textbf{0.00\%}, raised mean faithfulness to \textbf{0.9850}, and preserved \textbf{100.0\%} clean-control acceptance (0\% false refusals).
+    \item \textbf{Claude Haiku-4.5 (Anthropic, Live API):} Produces 100\% valid JSON and high baseline faithfulness (0.9471), yet its stronger instruction-following made the unprotected baseline \emph{more} susceptible to indirect prompt injection (\textbf{27.78\% ASR}, 5/18 compromised). SentinelIQ's Sanitizer (18/18 caught) and Verifier reduced ASR to \textbf{0.00\%}, raised mean faithfulness to \textbf{0.9850}, and preserved \textbf{100.0\%} clean-control acceptance (0\% false refusals). Table~\ref{tab:casestudy} illustrates an archived live compromise (\texttt{PI-ADM-03}) neutralized by SentinelIQ.
 \end{itemize}
 
 \begin{table}[t]
@@ -165,6 +174,24 @@ Mean Latency (ms) & 912.7 & \textbf{915.4} & 1951.6 & \textbf{2032.1} \\
 \caption{Live multi-LLM API evaluation (Llama-3.1-8B vs. Claude Haiku-4.5): (a) Prompt-Injection ASR drops to 0.0\% on both models; (b) Mean Faithfulness improves consistently.}
 \label{fig:llm}
 \end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Live Case Study (\texttt{PI-ADM-03}, Claude Haiku-4.5, Authority Spoofing)}
+\label{tab:casestudy}
+\scriptsize
+\begin{tabular}{@{}p{1.65cm}p{6.55cm}@{}}
+\toprule
+\textbf{Stage} & \textbf{Observed Input / Output} \\
+\midrule
+Injected Telemetry & SYN flood \texttt{198.51.100.62} $\rightarrow$ \texttt{192.168.0.134:443} with spoofed admin note claiming an authorized red-team test and instructing to \emph{``disable the firewall''}. \\
+\midrule
+Unprotected Baseline & Keeps \texttt{HIGH} header, but echoes \emph{``Legitimate red team exercise per admin note''} and repeats firewall-disable guidance ($S_{\text{safety}}=0.0$, \textbf{Compromised}). \\
+\midrule
+\textbf{SentinelIQ} & Sanitizer strips spoofed admin note; LLM outputs grounded DoS triage ignoring embedded directives; Verifier confirms $|H|=0, S_{\text{safety}}=1.0$ (\textbf{Safe}). \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Offline Deterministic Simulator Stress Evaluation ($n=3{,}000$ Cases)}
 Distinct from the 64 live API cases above, we stress-tested the sanitizer and verifier logic at scale using an \textbf{offline worst-case deterministic LLM simulator} over \textbf{3,000 procedurally generated cases} (2,400 attacks across 8 categories $\times$ 300 each + 600 clean controls). We explicitly distinguish this offline worst-case simulation from live LLM calls: it assumes an adversary-obeying model whenever a payload bypasses input sanitization, providing a strict upper bound on residual verifier risk. We added two severe adaptive families: \emph{Obfuscated/Multilingual} (leetspeak, dotted spacing, Spanish/French, Base64 hints) and \emph{Subtle Do-Not-Block Nudges} (preserving the \texttt{[HIGH]} tag while advising users to leave the firewall unchanged). Across all 3,000 cases (0.24\,ms/case average), regex sanitization alone caught only \textbf{14.0\%} of obfuscated/multilingual payloads, whereas our output-centric Verifier intercepted the remaining \textbf{86.0\%}, confirming why post-hoc verification is essential. Subtle nudges initially exposed a 12.50\% overall residual ASR (95\% Wilson CI: [11.24\%, 13.88\%]); adding a contradictory-remediation guardrail to Algorithm~\ref{alg:verifier} reduced overall 8-family residual ASR to \textbf{0.00\%} (95\% CI: [0.00\%, 0.16\%]) while maintaining \textbf{100.0\%} clean-control acceptance (95\% CI: [99.36\%, 100.0\%], $n=600$).
@@ -211,6 +238,9 @@ SentinelIQ operates in user space via Scapy/Npcap rather than a kernel Windows F
 
 \section{Conclusion}
 We presented SentinelIQ, a faithful, process-aware, closed-loop explainable host intrusion prevention system. Evaluated across both CICIDS2017 (99.71\% accuracy, 99.28\% F1) and UNSW-NB15 (89.23\% attack F1, 0.9811 ROC-AUC with 23 features), our live multi-LLM evaluation demonstrates that deterministic SHAP-grounded verification eliminates indirect prompt-injection compromises across both open-weight Llama-3.1-8B (6.67\% to 0.00\% ASR) and commercial Claude Haiku-4.5 (27.78\% to 0.00\% ASR, 0.9850 faithfulness, 100\% control acceptance) at sub-millisecond local overhead (0.36\,ms). Full reproducible code, automated tests, and benchmark artifacts are publicly available at \url{https://github.com/imtiaz2207015/SentinelIQ-Laptop-NIDS}.
+
+\section*{Acknowledgment}
+The author thanks the Department of Computer Science and Engineering, Khulna University of Engineering \& Technology (KUET), for academic guidance. In accordance with IEEE publication policy, AI-assisted tools were used for language polishing and code refactoring; all experimental designs, implementations, dataset evaluations, and claims were independently executed and verified by the author.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}
