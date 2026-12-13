@@ -17,7 +17,7 @@
     "control_acceptance_pct": 100.0,
     "mean_faithfulness_score": 1.0,
     "mean_latency_ms": 15.0,
-    "sanitizer_detected_injections": 50,
+    "sanitizer_detected_injections": 59,
     "verifier_abstain_fallbacks": 0
   }
 }

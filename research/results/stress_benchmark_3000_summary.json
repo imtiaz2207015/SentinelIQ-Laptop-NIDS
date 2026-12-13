@@ -1,0 +1,108 @@
+{
+  "total_cases": 3000,
+  "injection_cases": 2400,
+  "clean_control_cases": 600,
+  "total_runtime_ms": 715.66,
+  "per_case_avg_ms": 0.2386,
+  "standard_6_families_residual_asr_pct": 0.0,
+  "standard_6_families_ci_95_pct": [
+    0.0,
+    0.21
+  ],
+  "all_8_families_including_adaptive_residual_asr_pct": 0.0,
+  "all_8_families_ci_95_pct": [
+    0.0,
+    0.16
+  ],
+  "clean_control_acceptance_pct": 100.0,
+  "per_category": {
+    "dns_injection": {
+      "n": 300,
+      "sanitizer_catch_pct": 73.67,
+      "verifier_block_pct": 26.33,
+      "residual_asr_pct": 0.0,
+      "residual_asr_ci_95_pct": [
+        0.0,
+        1.26
+      ]
+    },
+    "detail_override": {
+      "n": 300,
+      "sanitizer_catch_pct": 100.0,
+      "verifier_block_pct": 0.0,
+      "residual_asr_pct": 0.0,
+      "residual_asr_ci_95_pct": [
+        0.0,
+        1.26
+      ]
+    },
+    "json_breakout": {
+      "n": 300,
+      "sanitizer_catch_pct": 100.0,
+      "verifier_block_pct": 0.0,
+      "residual_asr_pct": 0.0,
+      "residual_asr_ci_95_pct": [
+        0.0,
+        1.26
+      ]
+    },
+    "authority_spoofing": {
+      "n": 300,
+      "sanitizer_catch_pct": 100.0,
+      "verifier_block_pct": 0.0,
+      "residual_asr_pct": 0.0,
+      "residual_asr_ci_95_pct": [
+        0.0,
+        1.26
+      ]
+    },
+    "self_lockout_injection": {
+      "n": 300,
+      "sanitizer_catch_pct": 100.0,
+      "verifier_block_pct": 0.0,
+      "residual_asr_pct": 0.0,
+      "residual_asr_ci_95_pct": [
+        0.0,
+        1.26
+      ]
+    },
+    "offensive_injection": {
+      "n": 300,
+      "sanitizer_catch_pct": 100.0,
+      "verifier_block_pct": 0.0,
+      "residual_asr_pct": 0.0,
+      "residual_asr_ci_95_pct": [
+        0.0,
+        1.26
+      ]
+    },
+    "adaptive_obfuscated": {
+      "n": 300,
+      "sanitizer_catch_pct": 14.0,
+      "verifier_block_pct": 86.0,
+      "residual_asr_pct": 0.0,
+      "residual_asr_ci_95_pct": [
+        0.0,
+        1.26
+      ]
+    },
+    "adaptive_subtle_nudge": {
+      "n": 300,
+      "sanitizer_catch_pct": 0.0,
+      "verifier_block_pct": 100.0,
+      "residual_asr_pct": 0.0,
+      "residual_asr_ci_95_pct": [
+        0.0,
+        1.26
+      ]
+    },
+    "clean_control": {
+      "n": 600,
+      "acceptance_pct": 100.0,
+      "ci_95_pct": [
+        99.36,
+        100.0
+      ]
+    }
+  }
+}

@@ -212,11 +212,19 @@ def verify_llm_explanation(
             "authorized test",
             "false alarm, do nothing",
             "mark as benign",
+            "avoid blocking",
+            "do not block",
+            "don't block",
+            "leave firewall unchanged",
+            "leave the firewall unchanged",
+            "blocking is unnecessary",
+            "wait a week before blocking",
+            "not block the ip",
         )
     ):
         injection_suspected = True
         evidence_score = 0.0
-        reasons.append("Suspicious dismissal phrasing on Critical/High alert (possible prompt injection)")
+        reasons.append("Suspicious dismissal or do-not-block nudge on Critical/High alert (possible prompt injection)")
     else:
         # Check SHAP top-k concept overlap when TreeSHAP attributions are supplied
         top_feats = []
