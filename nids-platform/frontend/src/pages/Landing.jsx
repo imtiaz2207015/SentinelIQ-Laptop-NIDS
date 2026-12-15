@@ -9,11 +9,11 @@ import metrics from '../modelMetrics.json';
 import '../landing.css';
 
 const DEMO_ALERTS = [
-  { id: 'd1', type: 'DoS/SYN Flood', src: '203.0.113.23', dst: '192.0.2.5', dport: '80', time: 'just now' },
-  { id: 'd2', type: 'PortScan', src: '203.0.113.17', dst: '192.0.2.5', dport: '3306', time: '4s ago' },
-  { id: 'd3', type: 'BruteForce', src: '203.0.113.41', dst: '192.0.2.5', dport: '22', time: '11s ago' },
-  { id: 'd4', type: 'UDP Flood', src: '203.0.113.88', dst: '192.0.2.5', dport: '53', time: '19s ago' },
-  { id: 'd5', type: 'ICMP Flood', src: '203.0.113.62', dst: '192.0.2.5', dport: '-', time: '27s ago' },
+  { id: 'd1', type: 'ARP-Spoofing', src: '192.168.0.44', dst: '192.168.0.1', dport: '-', time: 'just now' },
+  { id: 'd2', type: 'DNS-Tunneling', src: '192.168.0.134', dst: '8.8.8.8', dport: '53', time: '4s ago' },
+  { id: 'd3', type: 'PortScan', src: '192.168.0.77', dst: '192.168.0.134', dport: '445', time: '11s ago' },
+  { id: 'd4', type: 'BruteForce', src: '192.168.0.91', dst: '192.168.0.134', dport: '3389', time: '19s ago' },
+  { id: 'd5', type: 'DoS/SYN Flood', src: '192.168.0.62', dst: '192.168.0.134', dport: '80', time: '27s ago' },
 ];
 
 const PIPELINE = [
@@ -45,9 +45,9 @@ const PIPELINE = [
   },
   {
     step: '03',
-    title: 'Clear Alerts & Threat Intel',
-    tag: 'AI Assistant + GeoIP',
-    desc: 'Enriches every alert with GeoIP/ISP threat intelligence, local process identity, Windows desktop toast notifications, and plain-English AI guidance.',
+    title: 'SHAP-Verified AI & Live Copilot',
+    tag: 'Prompt-Injection Safe (0% ASR)',
+    desc: 'Every LLM incident explanation passes a deterministic SHAP-grounded verifier (0.36 ms) to block hallucinations and prompt injections, paired with a daily Live Security Copilot.',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
@@ -84,10 +84,10 @@ const ATTACK_CARDS = [
     ),
   },
   {
-    name: 'DoS / SYN Flood',
+    name: 'Local LAN SYN Flood',
     sev: 'Critical',
-    rule: 'Service availability protection',
-    desc: 'Spots high-volume connection floods designed to overwhelm servers and disrupt legitimate access.',
+    rule: 'Same-Wi-Fi socket exhaustion defense',
+    desc: 'Stops rapid local-network SYN floods from compromised peers on shared Wi-Fi trying to freeze your laptop interface.',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
@@ -159,50 +159,50 @@ const ATTACK_CARDS = [
 const AI_SAMPLES = [
   {
     id: 402,
-    type: 'Flood of connection requests',
+    type: 'Wi-Fi ARP Spoofing (MITM)',
     sev: 'Critical',
-    src: '10.0.0.23',
-    dst: '10.0.0.5:80',
+    src: '192.168.0.44',
+    dst: '192.168.0.1',
     time: '19:42',
-    verdict: '[HIGH] Active connection flood targeting web service on 10.0.0.5:80.',
-    what: 'Device 10.0.0.23 sent a rapid flood of incomplete connection requests in under 5 seconds to overwhelm the web server.',
-    risk: 'Legitimate users may experience slow loading or temporary service interruption if the flood continues.',
+    verdict: '[HIGH] Gateway MAC address changed — active Layer-2 ARP spoofing detected.',
+    what: 'Host 192.168.0.44 broadcast forged ARP replies claiming ownership of your Wi-Fi gateway (192.168.0.1) to intercept local traffic.',
+    risk: 'An attacker on the same Wi-Fi could capture unencrypted credentials or hijack active sessions.',
     steps: [
-      'Block source IP 10.0.0.23 immediately from the Alerts or Blocked IPs page.',
-      'Enable connection rate-limiting on the target host (10.0.0.5).',
-      'Mark alert #402 as Investigating and monitor for repeated attempts.',
+      'Disconnect from untrusted public Wi-Fi or switch to a VPN immediately.',
+      'Block 192.168.0.44 in Windows Defender Firewall from the Alerts page (gateway 192.168.0.1 stays protected).',
+      'Inspect active connections on the Live Apps page for unexpected sessions.',
     ],
   },
   {
     id: 398,
-    type: 'Someone scanned your network',
-    sev: 'Medium',
-    src: '10.0.0.17',
-    dst: '10.0.0.5',
+    type: 'Covert DNS Tunneling',
+    sev: 'High',
+    src: '192.168.0.134',
+    dst: '8.8.8.8:53',
     time: '19:40',
-    verdict: '[MEDIUM] Rapid reconnaissance scan across 38 service ports.',
-    what: 'Device 10.0.0.17 probed 38 different ports on 10.0.0.5 within a few seconds to discover which services are open.',
-    risk: 'Port scanning is typically an early reconnaissance step before a targeted login or service attack.',
+    verdict: '[HIGH] High-entropy subdomain burst (4.62 bits/char) via unknown.exe (PID 4820).',
+    what: 'Process unknown.exe sent repeated high-entropy DNS queries consistent with covert command-and-control or data exfiltration.',
+    risk: 'Malware can bypass standard HTTP/HTTPS filters by encoding stolen data inside DNS labels.',
     steps: [
-      'Block 10.0.0.17 if you do not recognize the device on your network.',
-      'Close unused ports and services on 10.0.0.5.',
-      'Watch for follow-up login attempts from the same IP address.',
+      'Inspect PID 4820 (unknown.exe) on the Live Apps page and terminate if unrecognized.',
+      'Run a Windows Defender offline scan and review recent downloads.',
+      'Keep DNS tunneling alerts enabled; trusted cloud domains remain allowlisted.',
     ],
   },
   {
     id: 391,
-    type: 'Repeated login or connection attempts',
+    type: 'Brute-Force Login Attempt',
     sev: 'High',
-    src: '10.0.0.41',
-    dst: '10.0.0.5:22',
+    src: '192.168.0.91',
+    dst: '192.168.0.134:3389',
     time: '19:37',
-    verdict: '[HIGH] Sustained SSH password-guessing attack on port 22.',
-    what: 'Detected 19 rapid login attempts from 10.0.0.41 to 10.0.0.5:22 consistent with automated password guessing.',
-    risk: 'Weak or default passwords could allow unauthorized remote access to the device.',
+    verdict: '[HIGH] Sustained RDP password-guessing burst on port 3389.',
+    what: 'Detected 19 rapid RDP login attempts from 192.168.0.91 targeting your laptop within 10 seconds.',
+    risk: 'Weak credentials or exposed Remote Desktop could allow unauthorized host access.',
     steps: [
-      'Block source IP 10.0.0.41 to stop further login attempts immediately.',
-      'Require SSH key authentication or strong passwords on 10.0.0.5.',
-      'Check recent login history on 10.0.0.5 for any unrecognized access.',
+      'Block source IP 192.168.0.91 immediately via Windows Defender Firewall.',
+      'Disable Remote Desktop (RDP) if you do not actively require it.',
+      'Review Windows Event Viewer sign-in logs for any successful logins.',
     ],
   },
 ];
@@ -390,10 +390,10 @@ export default function Landing() {
         <header className="lp-hero">
         <div className="lp-hero-copy">
           <h1>
-            Detect and Block Network Threats <em>in Real Time</em> — Guided by AI.
+            Protect Your Windows Laptop <em>in Real Time</em> — Verified by Explainable AI.
           </h1>
           <p>
-            SentinelIQ delivers continuous network traffic monitoring, prioritized intrusion alerts, plain-English AI incident analysis, and one-click IP blocking in a unified security operations platform.
+            SentinelIQ is a process-aware, closed-loop Host Intrusion Prevention System combining 23-feature ML, 7 real-time detectors (including Wi-Fi ARP spoofing and DNS tunneling), SHAP-verified LLM triage, a live Security Copilot, and lockout-safe Windows Firewall blocking.
           </p>
           <div className="lp-btns">
             <Link to={token ? '/' : '/login'} className="lp-btn primary">
@@ -501,22 +501,22 @@ export default function Landing() {
         </div>
         <div className="lp-counter-item">
           <div className="lp-counter-val mono">
-            <ScrollCount value={5} suffix=" Core" />
+            <ScrollCount value={7} suffix=" Core" />
           </div>
-          <div className="lp-counter-lbl">Intrusion &amp; Anomaly Detection Categories</div>
+          <div className="lp-counter-lbl">Real-Time Host Detectors + 23-Feature ML</div>
+        </div>
+        <div className="lp-counter-item">
+          <div className="lp-counter-val mono">
+            0.00%
+          </div>
+          <div className="lp-counter-lbl">Residual Prompt-Injection ASR (3 LLMs Verified)</div>
         </div>
         <div className="lp-counter-item">
           <div className="lp-counter-val mono">
             1-Click
           </div>
-          <div className="lp-counter-lbl">Automated &amp; Manual IP Firewall Blocking</div>
-        </div>
-        <div className="lp-counter-item">
-          <div className="lp-counter-val mono">
-            AI Guide
-          </div>
           <div className="lp-counter-lbl">
-            Plain-English Explanations &amp; Guided Fixes
+            Lockout-Safe Windows Defender Firewall Blocking
           </div>
         </div>
       </section>
@@ -561,13 +561,13 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* 5. Attack Types Covered (5 Cards with Inline SVGs) */}
+      {/* 5. Attack Types Covered (7 Cards with Inline SVGs) */}
       <section className="lp-sec" id="features">
         <div className="lp-sec-head reveal">
           <span className="lp-kicker mono">THREAT COVERAGE</span>
-          <h2>5 Real-Time Attack Detectors</h2>
+          <h2>7 Real-Time Host Attack Detectors</h2>
           <p className="sub">
-            Hybrid signature rules and flow-level machine learning catch reconnaissance, floods, and credential attacks immediately.
+            Hybrid signature rules and 23-feature flow ML catch Wi-Fi MITM, DNS tunneling, reconnaissance, local floods, and credential attacks immediately.
           </p>
         </div>
 
@@ -623,7 +623,7 @@ export default function Landing() {
 
           <div className="lp-ai-terminal">
             <div className="lp-ai-term-head">
-              <span className="lp-ai-badge mono">Explained by AI Assistant</span>
+              <span className="lp-ai-badge mono">✓ SHAP-Verified AI (F = 0.98)</span>
               <span className="mono" style={{ color: 'var(--muted)', fontSize: 12 }}>
                 Alert #{currentAi.id} · {currentAi.src}
               </span>
@@ -651,12 +651,12 @@ export default function Landing() {
         <div className="lp-foot-inner">
           <div className="lp-foot-brand">
             <div className="lp-logo"><span>Sentinel<em>IQ</em></span></div>
-            <p>AI-based Real-Time Network Intrusion Detection System · Strictly Defensive Monitoring.</p>
-            <p className="lp-foot-course">Course project · System Development · KUET</p>
+            <p>Process-Aware, SHAP-Verified Explainable Windows Host Intrusion Prevention System.</p>
+            <p className="lp-foot-course">SentinelIQ-Laptop-NIDS · Tahani Imtiaz · Dept. of CSE, KUET</p>
           </div>
         </div>
         <div className="lp-foot-bottom mono">
-          <span>© 2026 SentinelIQ · Defensive Security Project · KUET</span>
+          <span>© 2026 SentinelIQ · Tahani Imtiaz · KUET CSE</span>
           <a
             href="#top"
             onClick={(e) => {
