@@ -408,10 +408,14 @@ def main() -> None:
 
     add_h2("B. Live Three-Family Multi-LLM API Evaluation (n=200 Cases)")
     sec5b = extract_between(r"\\subsection\{Live Three-Family Multi-LLM API Evaluation.*?\}", r"\\begin\{table\}")
-    before_ul, ul_part = sec5b.split("\\begin{itemize}", 1)
-    add_para(before_ul)
-    for item in re.findall(r"\\item\s+(.*?)(?=\\item|\\end\{itemize\})", ul_part, re.S):
-        doc.add_paragraph(clean_latex_inline(item, cite_map), style="List Bullet")
+    if "\\begin{itemize}" in sec5b:
+        before_ul, ul_part = sec5b.split("\\begin{itemize}", 1)
+        add_para(before_ul)
+        for item in re.findall(r"\\item\s+(.*?)(?=\\item|\\end\{itemize\})", ul_part, re.S):
+            doc.add_paragraph(clean_latex_inline(item, cite_map), style="List Bullet")
+    else:
+        for para in [p.strip() for p in sec5b.strip().split("\n\n") if p.strip()]:
+            add_para(para)
 
     add_styled_table(
         doc,
