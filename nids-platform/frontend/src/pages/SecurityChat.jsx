@@ -4,10 +4,10 @@ import { alertsApi } from '../api';
 import { formatTimestamp, formatAbsoluteTime } from '../format';
 
 const STARTER_CHIPS = [
-  'How do I spot a brute-force attack?',
-  'What is a SYN flood?',
-  'How do I secure SSH?',
-  'What does PortScan mean?',
+  'Summarize recent threats on my laptop (last 24h)',
+  'Which IP attacked me most & should I block it?',
+  'Are any suspicious .exe apps running right now?',
+  'Check my firewall blocks & protection status',
 ];
 
 const MAX_CHARS = 500;
@@ -390,7 +390,7 @@ export default function SecurityChat() {
                             <circle cx="12" cy="12" r="2.2" fill="currentColor" />
                           </svg>
                         </span>
-                        <span className="sc-ai-name">SentinelIQ AI</span>
+                        <span className="sc-ai-name">SentinelIQ Live Copilot</span>
                       </div>
 
                       <div className="sc-ai-body">
