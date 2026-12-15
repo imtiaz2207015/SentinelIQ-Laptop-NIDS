@@ -84,8 +84,8 @@ try:
 except ValueError:
     CHAT_MAX_TOKENS = 1500
 CHAT_MAX_CHARS = 500
-CHAT_CONTEXT_TURNS = 6
-CHAT_HISTORY_LIMIT = 30
+CHAT_CONTEXT_TURNS = 10
+CHAT_HISTORY_LIMIT = 50
 CHAT_TIMEOUT_SEC = 20
 CHAT_EMPTY_CONTENT_FALLBACK = (
     "I couldn't produce a complete answer right now. "
@@ -444,13 +444,25 @@ def init_db():
     CREATE UNIQUE INDEX IF NOT EXISTS idx_allowlist_owner_ip ON allowlist(owner_user_id, ip);
     CREATE INDEX IF NOT EXISTS idx_allowlist_owner ON allowlist(owner_user_id);
 
+    CREATE TABLE IF NOT EXISTS chat_sessions(
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL,
+      title TEXT NOT NULL,
+      day TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS idx_chat_sessions_user ON chat_sessions(user_id, updated_at DESC);
+
     CREATE TABLE IF NOT EXISTS chat_messages(
       id SERIAL PRIMARY KEY,
       user_id INTEGER NOT NULL,
+      session_id TEXT,
       role TEXT NOT NULL,
       content TEXT NOT NULL,
       created_at TEXT NOT NULL);
+    ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS session_id TEXT;
     CREATE INDEX IF NOT EXISTS idx_chat_messages_user ON chat_messages(user_id, id);
+    CREATE INDEX IF NOT EXISTS idx_chat_messages_session ON chat_messages(user_id, session_id, id);
 
     CREATE TABLE IF NOT EXISTS chat_usage(
       user_id INTEGER NOT NULL,
@@ -2768,10 +2780,55 @@ def call_copilot_llm(messages):
     return call_groq_chat(messages), f"groq:{GROQ_MODEL}"
 
 
+def _local_today_str():
+    return datetime.now(_sensor_tz()).strftime("%Y-%m-%d")
+
+
+def _make_session_title(msg: str) -> str:
+    clean = " ".join((msg or "").split()).strip()
+    if not clean:
+        return "New conversation"
+    return clean if len(clean) <= 48 else clean[:45].rstrip() + "..."
+
+
+def _ensure_legacy_chat_sessions(uid):
+    """Group any pre-existing messages without session_id into daily sessions by date."""
+    orphan = query(
+        "SELECT id, role, content, created_at FROM chat_messages "
+        "WHERE user_id=%s AND (session_id IS NULL OR session_id='') ORDER BY id ASC",
+        (uid,),
+    ).fetchall()
+    if not orphan:
+        return
+    by_day = {}
+    for r in orphan:
+        d = str(r.get("created_at") or "")[:10] or _local_today_str()
+        by_day.setdefault(d, []).append(r)
+    for d, items in by_day.items():
+        sid = f"legacy-{uid}-{d}"
+        first_user = next((x["content"] for x in items if x.get("role") == "user"), items[0]["content"])
+        title = _make_session_title(first_user)
+        created = items[0]["created_at"]
+        updated = items[-1]["created_at"]
+        query(
+            """INSERT INTO chat_sessions(id, user_id, title, day, created_at, updated_at)
+               VALUES(%s, %s, %s, %s, %s, %s)
+               ON CONFLICT (id) DO NOTHING""",
+            (sid, uid, title, d, created, updated),
+        )
+        ids = [int(x["id"]) for x in items]
+        query(
+            "UPDATE chat_messages SET session_id=%s WHERE user_id=%s AND id = ANY(%s)",
+            (sid, uid, ids),
+        )
+    db().commit()
+
+
 @app.post("/chat")
 @auth_required()
 def security_chat():
     uid = current_uid()
+    _ensure_legacy_chat_sessions(uid)
     body = request.get_json(silent=True)
     if not isinstance(body, dict):
         return jsonify(error="Invalid JSON body"), 400
@@ -2792,9 +2849,30 @@ def security_chat():
             limit=CHAT_DAILY_LIMIT,
         ), 429
 
+    req_sid = str(body.get("session_id") or "").strip()
+    session_row = None
+    if req_sid:
+        session_row = query(
+            "SELECT id, title, day, created_at, updated_at FROM chat_sessions WHERE id=%s AND user_id=%s",
+            (req_sid, uid),
+        ).fetchone()
+    ts = now_iso()
+    today_day = _local_today_str()
+    if not session_row:
+        new_sid = secrets.token_hex(8)
+        title = _make_session_title(msg)
+        session_row = query(
+            """INSERT INTO chat_sessions(id, user_id, title, day, created_at, updated_at)
+               VALUES(%s, %s, %s, %s, %s, %s)
+               RETURNING id, title, day, created_at, updated_at""",
+            (new_sid, uid, title, today_day, ts, ts),
+        ).fetchone()
+        db().commit()
+    sid = session_row["id"]
+
     recent_rows = query(
-        "SELECT role, content FROM chat_messages WHERE user_id=%s ORDER BY id DESC LIMIT %s",
-        (uid, CHAT_CONTEXT_TURNS),
+        "SELECT role, content FROM chat_messages WHERE user_id=%s AND session_id=%s ORDER BY id DESC LIMIT %s",
+        (uid, sid, CHAT_CONTEXT_TURNS),
     ).fetchall()
     context_msgs = [
         {"role": r["role"], "content": r["content"]}
@@ -2826,14 +2904,22 @@ def security_chat():
         app.logger.error("Copilot chat failed for user_id=%s: %s", uid, type(e).__name__)
         return jsonify(error="AI Chat is temporarily unavailable. Please try again later."), 503
 
-    ts = now_iso()
+    ts_reply = now_iso()
     u_row = query(
-        "INSERT INTO chat_messages(user_id, role, content, created_at) VALUES(%s, 'user', %s, %s) RETURNING id, role, content, created_at",
-        (uid, msg, ts),
+        "INSERT INTO chat_messages(user_id, session_id, role, content, created_at) VALUES(%s, %s, 'user', %s, %s) RETURNING id, session_id, role, content, created_at",
+        (uid, sid, msg, ts_reply),
     ).fetchone()
     a_row = query(
-        "INSERT INTO chat_messages(user_id, role, content, created_at) VALUES(%s, 'assistant', %s, %s) RETURNING id, role, content, created_at",
-        (uid, reply, ts),
+        "INSERT INTO chat_messages(user_id, session_id, role, content, created_at) VALUES(%s, %s, 'assistant', %s, %s) RETURNING id, session_id, role, content, created_at",
+        (uid, sid, reply, ts_reply),
+    ).fetchone()
+    # Update session title if still placeholder and bump updated_at
+    new_title = session_row["title"]
+    if not new_title or new_title == "New conversation":
+        new_title = _make_session_title(msg)
+    session_updated = query(
+        "UPDATE chat_sessions SET title=%s, updated_at=%s WHERE id=%s AND user_id=%s RETURNING id, title, day, created_at, updated_at",
+        (new_title, ts_reply, sid, uid),
     ).fetchone()
     new_used = _increment_chat_usage(uid)
     db().commit()
@@ -2844,35 +2930,99 @@ def security_chat():
         limit=CHAT_DAILY_LIMIT,
         provider=provider_used,
         context_summary=ctx_meta,
+        session=dict(session_updated) if session_updated else dict(session_row),
         user_message=dict(u_row),
         assistant_message=dict(a_row),
     )
+
+
+@app.get("/chat/sessions")
+@auth_required()
+def list_chat_sessions():
+    uid = current_uid()
+    _ensure_legacy_chat_sessions(uid)
+    rows = query(
+        """SELECT s.id, s.title, s.day, s.created_at, s.updated_at,
+                  (SELECT COUNT(*)::int FROM chat_messages m WHERE m.user_id=s.user_id AND m.session_id=s.id) AS message_count
+           FROM chat_sessions s
+           WHERE s.user_id=%s
+           ORDER BY s.updated_at DESC
+           LIMIT 50""",
+        (uid,),
+    ).fetchall()
+    return jsonify(sessions=[dict(r) for r in rows], today=_local_today_str())
+
+
+@app.post("/chat/sessions")
+@auth_required()
+def create_chat_session():
+    uid = current_uid()
+    ts = now_iso()
+    sid = secrets.token_hex(8)
+    day = _local_today_str()
+    row = query(
+        """INSERT INTO chat_sessions(id, user_id, title, day, created_at, updated_at)
+           VALUES(%s, %s, 'New conversation', %s, %s, %s)
+           RETURNING id, title, day, created_at, updated_at""",
+        (sid, uid, day, ts, ts),
+    ).fetchone()
+    db().commit()
+    return jsonify(session={**dict(row), "message_count": 0}, today=day), 201
+
+
+@app.delete("/chat/sessions/<sid>")
+@auth_required()
+def delete_chat_session(sid):
+    uid = current_uid()
+    query("DELETE FROM chat_messages WHERE user_id=%s AND session_id=%s", (uid, sid))
+    query("DELETE FROM chat_sessions WHERE user_id=%s AND id=%s", (uid, sid))
+    db().commit()
+    return jsonify(ok=True)
 
 
 @app.get("/chat/history")
 @auth_required()
 def chat_history():
     uid = current_uid()
+    _ensure_legacy_chat_sessions(uid)
+    sid = (request.args.get("session_id") or "").strip()
+    today_day = _local_today_str()
+    if not sid:
+        # Default to today's most recent conversation; if none today, return empty fresh daily feed!
+        today_sess = query(
+            "SELECT id FROM chat_sessions WHERE user_id=%s AND day=%s ORDER BY updated_at DESC LIMIT 1",
+            (uid, today_day),
+        ).fetchone()
+        if not today_sess:
+            return jsonify(messages=[], session_id=None, today=today_day)
+        sid = today_sess["id"]
     rows = query(
-        "SELECT id, role, content, created_at FROM chat_messages WHERE user_id=%s ORDER BY id DESC LIMIT %s",
-        (uid, CHAT_HISTORY_LIMIT),
+        "SELECT id, session_id, role, content, created_at FROM chat_messages "
+        "WHERE user_id=%s AND session_id=%s ORDER BY id DESC LIMIT %s",
+        (uid, sid, CHAT_HISTORY_LIMIT),
     ).fetchall()
     msgs = [dict(r) for r in reversed(rows)]
-    return jsonify(messages=msgs)
+    return jsonify(messages=msgs, session_id=sid, today=today_day)
 
 
 @app.get("/chat/usage")
 @auth_required()
 def chat_usage():
     uid = current_uid()
-    return jsonify(used=_chat_used_today(uid), limit=CHAT_DAILY_LIMIT)
+    return jsonify(used=_chat_used_today(uid), limit=CHAT_DAILY_LIMIT, today=_local_today_str())
 
 
 @app.delete("/chat/history")
 @auth_required()
 def clear_chat_history():
     uid = current_uid()
-    query("DELETE FROM chat_messages WHERE user_id=%s", (uid,))
+    sid = (request.args.get("session_id") or "").strip()
+    if sid:
+        query("DELETE FROM chat_messages WHERE user_id=%s AND session_id=%s", (uid, sid))
+        query("DELETE FROM chat_sessions WHERE user_id=%s AND id=%s", (uid, sid))
+    else:
+        query("DELETE FROM chat_messages WHERE user_id=%s", (uid,))
+        query("DELETE FROM chat_sessions WHERE user_id=%s", (uid,))
     db().commit()
     return jsonify(ok=True)
 

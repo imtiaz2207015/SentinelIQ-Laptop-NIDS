@@ -182,6 +182,10 @@ function FormattedMessage({ content }) {
 
 export default function SecurityChat() {
   const { token } = useAuth();
+  const [sessions, setSessions] = useState([]);
+  const [activeSessionId, setActiveSessionId] = useState(null);
+  const [todayDay, setTodayDay] = useState('');
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [messages, setMessages] = useState([]);
   const [used, setUsed] = useState(0);
   const [limit, setLimit] = useState(20);
@@ -191,6 +195,58 @@ export default function SecurityChat() {
   const [clearing, setClearing] = useState(false);
   const [error, setError] = useState('');
   const [copiedId, setCopiedId] = useState(null);
+
+  function formatDayHeading(dayStr, refToday) {
+    if (!dayStr) return 'Earlier';
+    if (refToday && dayStr === refToday) return 'Today';
+    const [y, m, d] = dayStr.split('-').map(Number);
+    if (!y || !m || !d) return dayStr;
+    const dt = new Date(y, m - 1, d);
+    const ref = refToday ? new Date(...refToday.split('-').map((n, i) => (i === 1 ? Number(n) - 1 : Number(n)))) : new Date();
+    ref.setHours(0, 0, 0, 0);
+    const diff = Math.round((ref - dt) / 86400000);
+    if (diff === 0) return 'Today';
+    if (diff === 1) return 'Yesterday';
+    return dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  async function selectSession(sid) {
+    if (sending) return;
+    setActiveSessionId(sid);
+    setError('');
+    setLoading(true);
+    try {
+      const hist = await alertsApi(`/chat/history?session_id=${encodeURIComponent(sid)}`, { token });
+      setMessages(Array.isArray(hist?.messages) ? hist.messages : []);
+    } catch (e) {
+      setError(e.message || 'Could not load conversation.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function startNewChat() {
+    if (sending) return;
+    setActiveSessionId(null);
+    setMessages([]);
+    setError('');
+    if (textareaRef.current) textareaRef.current.focus();
+  }
+
+  async function deleteSession(sid, e) {
+    if (e) e.stopPropagation();
+    if (sending) return;
+    try {
+      await alertsApi(`/chat/sessions/${encodeURIComponent(sid)}`, { method: 'DELETE', token });
+      setSessions((prev) => prev.filter((s) => s.id !== sid));
+      if (activeSessionId === sid) {
+        setActiveSessionId(null);
+        setMessages([]);
+      }
+    } catch (err) {
+      setError(err.message || 'Could not delete conversation.');
+    }
+  }
 
   async function copyReply(id, text) {
     try {
@@ -209,11 +265,16 @@ export default function SecurityChat() {
   useEffect(() => {
     let alive = true;
     Promise.all([
+      alertsApi('/chat/sessions', { token }),
       alertsApi('/chat/history', { token }),
       alertsApi('/chat/usage', { token }),
     ])
-      .then(([hist, usage]) => {
+      .then(([sessRes, hist, usage]) => {
         if (!alive) return;
+        const sessList = Array.isArray(sessRes?.sessions) ? sessRes.sessions : [];
+        setSessions(sessList);
+        setTodayDay(sessRes?.today || hist?.today || usage?.today || '');
+        setActiveSessionId(hist?.session_id || null);
         setMessages(Array.isArray(hist?.messages) ? hist.messages : []);
         setUsed(Number(usage?.used) || 0);
         setLimit(Number(usage?.limit) || 20);
@@ -265,7 +326,7 @@ export default function SecurityChat() {
       const res = await alertsApi('/chat', {
         method: 'POST',
         token,
-        body: { message: text },
+        body: activeSessionId ? { message: text, session_id: activeSessionId } : { message: text },
       });
       setMessages((prev) => {
         const withoutTmp = prev.filter((m) => m.id !== tempId);
@@ -278,6 +339,13 @@ export default function SecurityChat() {
         };
         return [...withoutTmp, savedUser, savedAssistant];
       });
+      if (res.session?.id) {
+        setActiveSessionId(res.session.id);
+        setSessions((prev) => {
+          const rest = prev.filter((s) => s.id !== res.session.id);
+          return [{ ...res.session, message_count: (res.session.message_count || 0) + 2 }, ...rest];
+        });
+      }
       if (typeof res.used === 'number') setUsed(res.used);
       if (typeof res.limit === 'number') setLimit(res.limit);
     } catch (e) {
@@ -297,7 +365,14 @@ export default function SecurityChat() {
     setClearing(true);
     setError('');
     try {
-      await alertsApi('/chat/history', { method: 'DELETE', token });
+      const qs = activeSessionId ? `?session_id=${encodeURIComponent(activeSessionId)}` : '';
+      await alertsApi(`/chat/history${qs}`, { method: 'DELETE', token });
+      if (activeSessionId) {
+        setSessions((prev) => prev.filter((s) => s.id !== activeSessionId));
+        setActiveSessionId(null);
+      } else {
+        setSessions([]);
+      }
       setMessages([]);
     } catch (e) {
       setError(e.message || 'Could not clear chat history.');
@@ -331,9 +406,73 @@ export default function SecurityChat() {
     return '';
   }
 
+  const groupedSessions = [];
+  for (const s of sessions) {
+    const heading = formatDayHeading(s.day, todayDay);
+    let grp = groupedSessions[groupedSessions.length - 1];
+    if (!grp || grp.heading !== heading) {
+      grp = { heading, items: [] };
+      groupedSessions.push(grp);
+    }
+    grp.items.push(s);
+  }
+
   return (
     <div className="sc-page">
+      <aside className={'sc-sidebar' + (sidebarOpen ? '' : ' collapsed')} aria-label="Daily chat conversations">
+        <div className="sc-side-top">
+          <button type="button" className="sc-new-btn" onClick={startNewChat} disabled={sending}>
+            <span>+ New Chat</span>
+          </button>
+        </div>
+        <div className="sc-side-list">
+          {groupedSessions.length === 0 ? (
+            <p className="sc-side-empty">Start a conversation below — each new day begins a fresh feed.</p>
+          ) : (
+            groupedSessions.map((grp) => (
+              <div key={grp.heading} className="sc-side-group">
+                <div className="sc-side-day mono">{grp.heading}</div>
+                {grp.items.map((s) => (
+                  <div
+                    key={s.id}
+                    role="button"
+                    tabIndex={0}
+                    className={'sc-side-item' + (activeSessionId === s.id ? ' active' : '')}
+                    onClick={() => selectSession(s.id)}
+                    onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && selectSession(s.id)}
+                    title={s.title}
+                  >
+                    <span className="sc-side-title">{s.title}</span>
+                    <button
+                      type="button"
+                      className="sc-side-del"
+                      aria-label="Delete conversation"
+                      title="Delete conversation"
+                      onClick={(e) => deleteSession(s.id, e)}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ))
+          )}
+        </div>
+      </aside>
+
       <section className="sc-shell" aria-label="Security advisor conversation">
+        <div className="sc-chat-bar">
+          <button
+            type="button"
+            className="sc-side-toggle"
+            onClick={() => setSidebarOpen((o) => !o)}
+            title={sidebarOpen ? 'Hide chat history' : 'Show chat history'}
+          >
+            {sidebarOpen ? '◧ Hide Chats' : '◧ Daily Chats'}
+          </button>
+          <span className="sc-live-pill mono">● Live Telemetry Copilot · {todayDay || 'Today'}</span>
+        </div>
+
         {/* Scrollable Editorial Message Stream */}
         <div className="sc-messages" role="log" aria-live="polite" aria-label="Chat messages">
           <div className="sc-stream">
@@ -343,9 +482,9 @@ export default function SecurityChat() {
               </div>
             ) : messages.length === 0 && !sending ? (
               <div className="sc-empty">
-                <h3>What can I help you secure?</h3>
+                <h3>Today&apos;s Security Feed — How can I help?</h3>
                 <p>
-                  Ask about recent alerts, suspicious IPs, PortScans, SYN floods, brute-force attacks, or hardening your network.
+                  Each day starts a fresh conversation. Ask about today&apos;s alerts, suspicious IPs, running .exe apps, or firewall blocks — I&apos;ll remember context as we chat.
                 </p>
                 <div className="sc-starters" role="group" aria-label="Starter questions">
                   {STARTER_CHIPS.map((q) => (
