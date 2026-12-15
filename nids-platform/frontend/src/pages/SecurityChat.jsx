@@ -3,11 +3,52 @@ import { useAuth } from '../AuthContext';
 import { alertsApi } from '../api';
 import { formatTimestamp, formatAbsoluteTime } from '../format';
 
-const STARTER_CHIPS = [
-  'Summarize recent threats on my laptop (last 24h)',
-  'Which IP attacked me most & should I block it?',
-  'Are any suspicious .exe apps running right now?',
-  'Check my firewall blocks & protection status',
+const STARTER_CARDS = [
+  {
+    title: 'Summarize today’s threats',
+    sub: 'Overview of alerts from the last 24 hours',
+    prompt: 'Summarize recent threats on my laptop (last 24h)',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 2L4 5.5v6c0 5.3 3.4 9.9 8 11.5 4.6-1.6 8-6.2 8-11.5v-6L12 2z" />
+      </svg>
+    ),
+  },
+  {
+    title: 'Top attacker IP analysis',
+    sub: 'Check who scanned or flooded most & block advice',
+    prompt: 'Which IP attacked me most & should I block it?',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="10" />
+        <line x1="12" y1="8" x2="12" y2="12" />
+        <line x1="12" y1="16" x2="12.01" y2="16" />
+      </svg>
+    ),
+  },
+  {
+    title: 'Inspect live .exe apps',
+    sub: 'Review active Windows processes using the network',
+    prompt: 'Are any suspicious .exe apps running right now?',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="2" y="3" width="20" height="14" rx="2" />
+        <line x1="8" y1="21" x2="16" y2="21" />
+        <line x1="12" y1="17" x2="12" y2="21" />
+      </svg>
+    ),
+  },
+  {
+    title: 'Firewall & protection audit',
+    sub: 'Review active IP blocks and sensor health',
+    prompt: 'Check my firewall blocks & protection status',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="3" y="11" width="18" height="11" rx="2" />
+        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+      </svg>
+    ),
+  },
 ];
 
 const MAX_CHARS = 500;
@@ -422,12 +463,16 @@ export default function SecurityChat() {
       <aside className={'sc-sidebar' + (sidebarOpen ? '' : ' collapsed')} aria-label="Daily chat conversations">
         <div className="sc-side-top">
           <button type="button" className="sc-new-btn" onClick={startNewChat} disabled={sending}>
-            <span>+ New Chat</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            <span>New Chat</span>
           </button>
         </div>
         <div className="sc-side-list">
           {groupedSessions.length === 0 ? (
-            <p className="sc-side-empty">Start a conversation below — each new day begins a fresh feed.</p>
+            <p className="sc-side-empty">No past conversations yet. Each new day opens a fresh feed.</p>
           ) : (
             groupedSessions.map((grp) => (
               <div key={grp.heading} className="sc-side-group">
@@ -442,6 +487,9 @@ export default function SecurityChat() {
                     onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && selectSession(s.id)}
                     title={s.title}
                   >
+                    <svg className="sc-side-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                    </svg>
                     <span className="sc-side-title">{s.title}</span>
                     <button
                       type="button"
@@ -450,7 +498,10 @@ export default function SecurityChat() {
                       title="Delete conversation"
                       onClick={(e) => deleteSession(s.id, e)}
                     >
-                      ✕
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                      </svg>
                     </button>
                   </div>
                 ))}
@@ -468,9 +519,16 @@ export default function SecurityChat() {
             onClick={() => setSidebarOpen((o) => !o)}
             title={sidebarOpen ? 'Hide chat history' : 'Show chat history'}
           >
-            {sidebarOpen ? '◧ Hide Chats' : '◧ Daily Chats'}
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+              <line x1="9" y1="3" x2="9" y2="21" />
+            </svg>
+            <span>{sidebarOpen ? 'Hide History' : 'Chat History'}</span>
           </button>
-          <span className="sc-live-pill mono">● Live Telemetry Copilot · {todayDay || 'Today'}</span>
+          <span className="sc-live-pill mono">
+            <span className="sc-live-dot" aria-hidden="true" />
+            Live Copilot · {todayDay || 'Today'}
+          </span>
         </div>
 
         {/* Scrollable Editorial Message Stream */}
@@ -482,20 +540,30 @@ export default function SecurityChat() {
               </div>
             ) : messages.length === 0 && !sending ? (
               <div className="sc-empty">
-                <h3>Today&apos;s Security Feed — How can I help?</h3>
+                <div className="sc-hero-badge" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 2L4 5.5v6c0 5.3 3.4 9.9 8 11.5 4.6-1.6 8-6.2 8-11.5v-6L12 2z" />
+                    <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+                  </svg>
+                </div>
+                <h3>SentinelIQ Security Copilot</h3>
                 <p>
-                  Each day starts a fresh conversation. Ask about today&apos;s alerts, suspicious IPs, running .exe apps, or firewall blocks — I&apos;ll remember context as we chat.
+                  Fresh daily feed connected to your laptop&apos;s live alerts, firewall blocks, and running apps.
                 </p>
-                <div className="sc-starters" role="group" aria-label="Starter questions">
-                  {STARTER_CHIPS.map((q) => (
+                <div className="sc-card-grid" role="group" aria-label="Starter questions">
+                  {STARTER_CARDS.map((card) => (
                     <button
-                      key={q}
+                      key={card.title}
                       type="button"
-                      className="sc-chip"
+                      className="sc-starter-card"
                       disabled={sending || atLimit}
-                      onClick={() => sendMessage(q)}
+                      onClick={() => sendMessage(card.prompt)}
                     >
-                      {q}
+                      <span className="sc-starter-ico" aria-hidden="true">{card.icon}</span>
+                      <span className="sc-starter-txt">
+                        <strong>{card.title}</strong>
+                        <small>{card.sub}</small>
+                      </span>
                     </button>
                   ))}
                 </div>
