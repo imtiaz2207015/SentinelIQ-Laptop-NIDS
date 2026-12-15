@@ -33,8 +33,8 @@ const PIPELINE = [
   {
     step: '02',
     title: 'Hybrid Threat Detection',
-    tag: 'ML + Wi-Fi MITM + DNS Rules',
-    desc: 'Evaluates every flow concurrently with a 23-feature Random Forest model plus real-time detectors for scans, floods, Wi-Fi ARP spoofing, and DNS tunneling.',
+    tag: 'Behavioral AI + Real-Time Rules',
+    desc: 'Evaluates live traffic using behavioral machine learning alongside real-time detectors for scans, local floods, Wi-Fi ARP spoofing, and covert DNS tunneling.',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <path d="M12 2L2 7l10 5 10-5-10-5z" />
@@ -45,9 +45,9 @@ const PIPELINE = [
   },
   {
     step: '03',
-    title: 'SHAP-Verified AI & Live Copilot',
-    tag: 'Prompt-Injection Safe (0% ASR)',
-    desc: 'Every LLM incident explanation passes a deterministic SHAP-grounded verifier (0.36 ms) to block hallucinations and prompt injections, paired with a daily Live Security Copilot.',
+    title: 'Verified AI & Live Copilot',
+    tag: 'Tamper-Resistant Guidance',
+    desc: 'Delivers plain-English incident guidance automatically verified against live telemetry to prevent misleading advice, paired with an interactive daily Security Copilot.',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
@@ -180,8 +180,8 @@ const AI_SAMPLES = [
     src: '192.168.0.134',
     dst: '8.8.8.8:53',
     time: '19:40',
-    verdict: '[HIGH] High-entropy subdomain burst (4.62 bits/char) via unknown.exe (PID 4820).',
-    what: 'Process unknown.exe sent repeated high-entropy DNS queries consistent with covert command-and-control or data exfiltration.',
+    verdict: '[HIGH] Suspicious covert DNS data-exfiltration pattern via unknown.exe (PID 4820).',
+    what: 'Process unknown.exe sent repeated encoded DNS queries consistent with covert command-and-control or unauthorized data transfer.',
     risk: 'Malware can bypass standard HTTP/HTTPS filters by encoding stolen data inside DNS labels.',
     steps: [
       'Inspect PID 4820 (unknown.exe) on the Live Apps page and terminate if unrecognized.',
@@ -390,10 +390,10 @@ export default function Landing() {
         <header className="lp-hero">
         <div className="lp-hero-copy">
           <h1>
-            Protect Your Windows Laptop <em>in Real Time</em> — Verified by Explainable AI.
+            Protect Your Windows Laptop <em>in Real Time</em> — Guided by Verified AI.
           </h1>
           <p>
-            SentinelIQ is a process-aware, closed-loop Host Intrusion Prevention System combining 23-feature ML, 7 real-time detectors (including Wi-Fi ARP spoofing and DNS tunneling), SHAP-verified LLM triage, a live Security Copilot, and lockout-safe Windows Firewall blocking.
+            Continuous endpoint monitoring, live app inspection, verified AI threat guidance, a daily Security Copilot, and one-click Windows Firewall blocking — built to keep your laptop safe on any network.
           </p>
           <div className="lp-btns">
             <Link to={token ? '/' : '/login'} className="lp-btn primary">
@@ -503,13 +503,13 @@ export default function Landing() {
           <div className="lp-counter-val mono">
             <ScrollCount value={7} suffix=" Core" />
           </div>
-          <div className="lp-counter-lbl">Real-Time Host Detectors + 23-Feature ML</div>
+          <div className="lp-counter-lbl">Real-Time Threat Detectors + Behavioral AI</div>
         </div>
         <div className="lp-counter-item">
           <div className="lp-counter-val mono">
-            0.00%
+            Verified AI
           </div>
-          <div className="lp-counter-lbl">Residual Prompt-Injection ASR (3 LLMs Verified)</div>
+          <div className="lp-counter-lbl">Tamper-Resistant Guidance &amp; Live Security Copilot</div>
         </div>
         <div className="lp-counter-item">
           <div className="lp-counter-val mono">
@@ -565,9 +565,9 @@ export default function Landing() {
       <section className="lp-sec" id="features">
         <div className="lp-sec-head reveal">
           <span className="lp-kicker mono">THREAT COVERAGE</span>
-          <h2>7 Real-Time Host Attack Detectors</h2>
+          <h2>7 Real-Time Threat Detectors</h2>
           <p className="sub">
-            Hybrid signature rules and 23-feature flow ML catch Wi-Fi MITM, DNS tunneling, reconnaissance, local floods, and credential attacks immediately.
+            Behavioral AI and real-time host rules catch Wi-Fi hijacking, covert DNS exfiltration, reconnaissance, local floods, and brute-force attacks instantly.
           </p>
         </div>
 
@@ -623,7 +623,7 @@ export default function Landing() {
 
           <div className="lp-ai-terminal">
             <div className="lp-ai-term-head">
-              <span className="lp-ai-badge mono">✓ SHAP-Verified AI (F = 0.98)</span>
+              <span className="lp-ai-badge mono">✓ Verified AI Guidance</span>
               <span className="mono" style={{ color: 'var(--muted)', fontSize: 12 }}>
                 Alert #{currentAi.id} · {currentAi.src}
               </span>
@@ -651,12 +651,11 @@ export default function Landing() {
         <div className="lp-foot-inner">
           <div className="lp-foot-brand">
             <div className="lp-logo"><span>Sentinel<em>IQ</em></span></div>
-            <p>Process-Aware, SHAP-Verified Explainable Windows Host Intrusion Prevention System.</p>
-            <p className="lp-foot-course">SentinelIQ-Laptop-NIDS · Tahani Imtiaz · Dept. of CSE, KUET</p>
+            <p>Real-Time Endpoint Intrusion Prevention &amp; Verified AI Security Copilot for Windows.</p>
           </div>
         </div>
         <div className="lp-foot-bottom mono">
-          <span>© 2026 SentinelIQ · Tahani Imtiaz · KUET CSE</span>
+          <span>© 2026 SentinelIQ · Endpoint Security Platform</span>
           <a
             href="#top"
             onClick={(e) => {
