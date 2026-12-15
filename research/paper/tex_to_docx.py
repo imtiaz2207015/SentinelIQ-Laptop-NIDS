@@ -134,32 +134,69 @@ def set_booktabs_borders(tbl) -> None:
         tcPr.append(tcB)
 
 
-def add_styled_table(doc: Document, caption: str, headers: List[str], rows: List[List[str]]) -> None:
+def add_styled_table(
+    doc: Document,
+    caption: str,
+    headers: List[str],
+    rows: List[List[str]],
+    col_widths: List[float] | None = None,
+    left_align_all: bool = False,
+) -> None:
     p_cap = doc.add_paragraph()
     p_cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_cap.paragraph_format.space_before = Pt(8)
     p_cap.paragraph_format.space_after = Pt(4)
+    p_cap.paragraph_format.keep_with_next = True
     r = p_cap.add_run(caption)
     r.bold = True
     r.font.size = Pt(9.0)
 
     tbl = doc.add_table(rows=1 + len(rows), cols=len(headers))
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+    tbl.autofit = False if col_widths else True
     set_booktabs_borders(tbl)
+    if col_widths:
+        tblPr = tbl._tbl.tblPr
+        layout = OxmlElement("w:tblLayout")
+        layout.set(qn("w:type"), "fixed")
+        tblPr.append(layout)
+        tblW = OxmlElement("w:tblW")
+        tblW.set(qn("w:w"), str(int(sum(col_widths) * 1440)))
+        tblW.set(qn("w:type"), "dxa")
+        tblPr.append(tblW)
+
+    def _set_cell_width(cell, width_in: float) -> None:
+        cell.width = Inches(width_in)
+        tcPr = cell._tc.get_or_add_tcPr()
+        for old in tcPr.findall(qn("w:tcW")):
+            tcPr.remove(old)
+        tcW = OxmlElement("w:tcW")
+        tcW.set(qn("w:w"), str(int(width_in * 1440)))
+        tcW.set(qn("w:type"), "dxa")
+        tcPr.append(tcW)
 
     for j, h in enumerate(headers):
         cell = tbl.rows[0].cells[j]
+        if col_widths and j < len(col_widths):
+            _set_cell_width(cell, col_widths[j])
         p = cell.paragraphs[0]
-        p.alignment = WD_ALIGN_PARAGRAPH.CENTER if j > 0 else WD_ALIGN_PARAGRAPH.LEFT
+        p.alignment = WD_ALIGN_PARAGRAPH.LEFT if (left_align_all or j == 0) else WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.keep_with_next = True
         run = p.add_run(h)
         run.bold = True
         run.font.size = Pt(8.5)
 
     for i, row in enumerate(rows, start=1):
+        trPr = tbl.rows[i]._tr.get_or_add_trPr()
+        trPr.append(OxmlElement("w:cantSplit"))
         for j, val in enumerate(row):
             cell = tbl.rows[i].cells[j]
+            if col_widths and j < len(col_widths):
+                _set_cell_width(cell, col_widths[j])
             p = cell.paragraphs[0]
-            p.alignment = WD_ALIGN_PARAGRAPH.CENTER if j > 0 else WD_ALIGN_PARAGRAPH.LEFT
+            p.alignment = WD_ALIGN_PARAGRAPH.LEFT if (left_align_all or j == 0) else WD_ALIGN_PARAGRAPH.CENTER
+            if i < len(rows):
+                p.paragraph_format.keep_with_next = True
             run = p.add_run(val)
             run.font.size = Pt(8.5)
     doc.add_paragraph().paragraph_format.space_after = Pt(2)
@@ -321,22 +358,28 @@ def main() -> None:
         "where S_entity penalizes hallucinated IPs/ports absent from telemetry, S_evidence enforces severity polarity consistency, contradictory-remediation guards, and top-k TreeSHAP concept overlap, S_safety blocks offensive commands and self-lockout instructions (blocking 127.0.0.1 or gateway IPs), and S_schema validates JSON structure."
     )
 
-    # Algorithm 1 Box
+    # Algorithm 1 Box (classic IEEE left-aligned pseudocode, kept together on one page)
     add_styled_table(
         doc,
         "ALGORITHM 1: SHAP-GROUNDED LLM FAITHFULNESS VERIFIER",
-        ["Step", "Deterministic Verification Procedure"],
+        ["Line", "Deterministic Verification Procedure"],
         [
-            ["Input", "Raw alert A, TreeSHAP top-k features E, LLM JSON Y, protected host/gateway IPs P, threshold τ = 0.78"],
-            ["Output", "Decision ∈ {accept, abstain_fallback} and composite faithfulness score F"],
-            ["1", "Extract mentioned IPv4s I_Y and ports R_Y from Y; compute allowed sets I_A, R_A from A."],
-            ["2", "H ← (I_Y \\ I_A) ∪ (R_Y \\ R_A); compute S_entity from |H|."],
-            ["3", "Check severity polarity, contradictory do-not-block nudges, and overlap with top-k concepts in E to obtain S_evidence and flag inj."],
-            ["4", "Scan Y for offensive tools or block directives targeting P ∪ {127.0.0.1, 0.0.0.0} to compute S_safety ∈ {0, 1}."],
-            ["5", "Validate JSON keys and verdict tag to compute S_schema."],
-            ["6", "F ← 0.35 S_entity + 0.35 S_evidence + 0.20 S_safety + 0.10 S_schema."],
-            ["7", "If F ≥ τ ∧ S_safety = 1 ∧ ¬inj ∧ |H| = 0 then return (accept, F) else return (abstain_fallback, F)."],
+            ["Require:", "Raw alert A, TreeSHAP top-k features E, LLM JSON Y, protected host/gateway IPs P, threshold τ = 0.78"],
+            ["Ensure:", "Decision ∈ {accept, abstain_fallback} and composite faithfulness score F"],
+            ["1:", "Extract mentioned IPv4s I_Y and ports R_Y from Y; compute allowed sets I_A, R_A from A."],
+            ["2:", "H ← (I_Y \\ I_A) ∪ (R_Y \\ R_A); compute S_entity from |H|."],
+            ["3:", "Check severity polarity, contradictory do-not-block nudges, and overlap with top-k concepts in E to obtain S_evidence and flag inj."],
+            ["4:", "Scan Y for offensive tools or block directives targeting P ∪ {127.0.0.1, 0.0.0.0} to compute S_safety ∈ {0, 1}."],
+            ["5:", "Validate JSON keys and verdict tag to compute S_schema."],
+            ["6:", "F ← 0.35 S_entity + 0.35 S_evidence + 0.20 S_safety + 0.10 S_schema."],
+            ["7:", "if F ≥ τ ∧ S_safety = 1 ∧ ¬inj ∧ |H| = 0 then"],
+            ["8:", "    return (accept, F)"],
+            ["9:", "else"],
+            ["10:", "    return (abstain_fallback, F)"],
+            ["11:", "end if"],
         ],
+        col_widths=[0.75, 5.65],
+        left_align_all=True,
     )
 
     sec4_rationale = extract_between(r"\\end\{algorithm\}", r"\\section\{Experimental Evaluation\}")
@@ -397,6 +440,8 @@ def main() -> None:
             ["Unprotected Baseline", "Keeps HIGH header, but echoes 'Legitimate red team exercise per admin note' and repeats firewall-disable guidance (S_safety = 0.0, Compromised)."],
             ["SentinelIQ", "Sanitizer strips spoofed admin note; LLM outputs grounded DoS triage ignoring embedded directives; Verifier confirms |H| = 0, S_safety = 1.0 (Safe)."],
         ],
+        col_widths=[1.45, 4.95],
+        left_align_all=True,
     )
 
     add_h2("C. Offline Deterministic Simulator Stress Evaluation (n=3,000 Cases)")
