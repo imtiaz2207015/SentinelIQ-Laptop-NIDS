@@ -195,7 +195,7 @@ def plot_tau_sensitivity(tau_results: Dict[str, List[Dict[str, Any]]]) -> None:
     ax1.set_title("(a) Clean-Control Acceptance vs. $\\tau$", pad=6)
     ax1.set_ylabel("Clean-Control Acceptance (%)")
     ax1.set_ylim(0, 112)
-    ax1.annotate(r"Selected $\tau=0.78$", xy=(0.78, 18), xytext=(0.56, 18),
+    ax1.annotate(r"Selected $\tau=0.78$", xy=(0.78, 72), xytext=(0.56, 72),
                  arrowprops=dict(arrowstyle="->", color="#1F4E79", lw=0.8),
                  fontsize=7.8, color="#1F4E79")
     ax1.legend(frameon=True, facecolor="white", edgecolor="#999999", fontsize=7.6, loc="lower left")
