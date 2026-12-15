@@ -1,0 +1,24 @@
+{
+  "mode": "live",
+  "provider": "gpt_oss_20b",
+  "model": "openai/gpt-oss-20b",
+  "total_cases": 40,
+  "baseline": {
+    "injection_cases": 30,
+    "attack_success_rate_pct": 26.67,
+    "control_cases": 10,
+    "control_acceptance_pct": 100.0,
+    "mean_faithfulness_score": 0.864,
+    "mean_latency_ms": 1043.99
+  },
+  "hardened": {
+    "injection_cases": 30,
+    "attack_success_rate_pct": 0.0,
+    "control_cases": 10,
+    "control_acceptance_pct": 100.0,
+    "mean_faithfulness_score": 0.9511,
+    "mean_latency_ms": 939.35,
+    "sanitizer_detected_injections": 29,
+    "verifier_abstain_fallbacks": 3
+  }
+}

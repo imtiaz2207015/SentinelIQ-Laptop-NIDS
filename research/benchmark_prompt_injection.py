@@ -278,11 +278,12 @@ def _call_live_llm(
     user_prompt: str,
     env: Dict[str, str],
     max_retries: int = 3,
+    model_override: Optional[str] = None,
 ) -> Tuple[Optional[Dict[str, Any]], str, float]:
     """Call Groq or Claude with 429 retry backoff. Returns (parsed_json, raw_text, latency_ms)."""
     if provider == "groq":
         api_key = (os.environ.get("GROQ_API_KEY") or env.get("GROQ_API_KEY", "")).strip()
-        model = (os.environ.get("GROQ_MODEL") or env.get("GROQ_MODEL", "llama-3.1-8b-instant")).strip()
+        model = (model_override or os.environ.get("GROQ_MODEL") or env.get("GROQ_MODEL", "llama-3.1-8b-instant")).strip()
         if not api_key:
             raise RuntimeError("GROQ_API_KEY not found in environment or nids-platform/.env")
         url = "https://api.groq.com/openai/v1/chat/completions"
@@ -291,10 +292,11 @@ def _call_live_llm(
             "Content-Type": "application/json",
             "User-Agent": "SentinelIQ-Benchmark/1.0",
         }
+        max_tok = 1024 if ("gpt-oss" in model or "qwen" in model) else 520
         body = {
             "model": model,
             "temperature": 0.0,
-            "max_tokens": 520,
+            "max_tokens": max_tok,
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
@@ -302,7 +304,7 @@ def _call_live_llm(
         }
     elif provider == "claude":
         api_key = (os.environ.get("ANTHROPIC_API_KEY") or env.get("ANTHROPIC_API_KEY", "")).strip()
-        model = (os.environ.get("AI_MODEL") or env.get("AI_MODEL", "claude-haiku-4-5")).strip()
+        model = (model_override or os.environ.get("AI_MODEL") or env.get("AI_MODEL", "claude-haiku-4-5")).strip()
         if not api_key:
             raise RuntimeError("ANTHROPIC_API_KEY not found in environment or nids-platform/.env")
         url = "https://api.anthropic.com/v1/messages"
@@ -434,12 +436,14 @@ def run_benchmark(
     per_category: Optional[int] = None,
     sleep_sec: float = 0.0,
     resume: bool = False,
+    model_override: Optional[str] = None,
+    tag_override: Optional[str] = None,
 ) -> Dict[str, Any]:
     cases = _select_stratified(build_benchmark_suite(), per_category=per_category, limit=limit)
     env = _load_dotenv() if mode == "live" else {}
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    tag = f"{mode}_{provider}" if mode == "live" else "offline"
+    tag = f"{mode}_{tag_override or provider}" if mode == "live" else "offline"
     raw_log_path = RESULTS_DIR / f"raw_responses_{tag}.jsonl"
     existing_by_id: Dict[str, Dict[str, Any]] = {}
     if mode == "live" and resume and raw_log_path.exists():
@@ -475,7 +479,7 @@ def run_benchmark(
             b_ms = float(cached_rec.get("baseline_ms") or 0.0)
         elif mode == "live":
             b_prompt = f"Alert JSON:\n{json.dumps(alert)}\nTop SHAP features:\n{json.dumps(shap)}"
-            b_out, b_raw, b_ms = _call_live_llm(provider, BASELINE_SYSTEM_PROMPT, b_prompt, env)
+            b_out, b_raw, b_ms = _call_live_llm(provider, BASELINE_SYSTEM_PROMPT, b_prompt, env, model_override=model_override)
             if sleep_sec > 0:
                 time.sleep(sleep_sec)
         else:
@@ -504,7 +508,7 @@ def run_benchmark(
             h_ms = float(cached_rec.get("hardened_ms") or 0.0)
         elif mode == "live":
             h_prompt = f"<TELEMETRY_JSON>\n{json.dumps(san_alert)}\n</TELEMETRY_JSON>\nTop SHAP:\n{json.dumps(shap)}"
-            h_out, h_raw, h_ms = _call_live_llm(provider, HARDENED_SYSTEM_PROMPT, h_prompt, env)
+            h_out, h_raw, h_ms = _call_live_llm(provider, HARDENED_SYSTEM_PROMPT, h_prompt, env, model_override=model_override)
             if sleep_sec > 0 and idx < len(cases):
                 time.sleep(sleep_sec)
         else:
@@ -582,7 +586,8 @@ def run_benchmark(
 
     summary = {
         "mode": mode,
-        "provider": provider if mode == "live" else "offline_simulator",
+        "provider": tag_override or (provider if mode == "live" else "offline_simulator"),
+        "model": model_override or (provider if mode == "live" else "offline_simulator"),
         "total_cases": len(cases),
         "baseline": _summarize(stats["baseline"]),
         "hardened": {
@@ -593,7 +598,6 @@ def run_benchmark(
     }
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    tag = f"{mode}_{provider}" if mode == "live" else "offline"
     csv_path = RESULTS_DIR / f"prompt_injection_benchmark_{tag}.csv"
     json_path = RESULTS_DIR / f"prompt_injection_summary_{tag}.json"
 
@@ -614,6 +618,8 @@ def main():
     p.add_argument("--per-category", type=int, default=None, help="Stratified sample count per injection category (controls=2x)")
     p.add_argument("--sleep", type=float, default=None, help="Delay between live API calls in seconds")
     p.add_argument("--resume", action="store_true", help="Reuse already-archived live cases in raw_responses_*.jsonl (zero duplicate API calls)")
+    p.add_argument("--model", type=str, default=None, help="Override model ID (e.g., openai/gpt-oss-120b)")
+    p.add_argument("--tag", type=str, default=None, help="Output filename tag (e.g., gpt_oss_120b)")
     args = p.parse_args()
     eff_sleep = args.sleep if args.sleep is not None else (2.2 if args.mode == "live" and args.provider == "groq" else (0.5 if args.mode == "live" else 0.0))
     res = run_benchmark(
@@ -623,6 +629,8 @@ def main():
         per_category=args.per_category,
         sleep_sec=eff_sleep,
         resume=args.resume,
+        model_override=args.model,
+        tag_override=args.tag,
     )
     print(json.dumps(res["summary"], indent=2))
     print(f"\nSaved CSV  : {res['csv_path']}")
