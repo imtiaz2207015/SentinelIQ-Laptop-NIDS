@@ -55,19 +55,22 @@ To bridge these gaps, we design, implement, and empirically evaluate \textbf{Sen
 
 \begin{table}[t]
 \centering
-\caption{Comparison with Representative XAI and LLM-Assisted NIDS}
+\caption{Comparison with Representative NIDS, XAI, and LLM-Assisted Works}
 \label{tab:comparison}
-\footnotesize
-\begin{tabular}{@{}lcccc@{}}
+\scriptsize
+\setlength{\tabcolsep}{3.6pt}
+\begin{tabular}{@{}lccccc@{}}
 \toprule
-\textbf{Capability} & \textbf{Engelen'21} & \textbf{HuntGPT'23} & \textbf{Khediri'24} & \textbf{SentinelIQ} \\
+\textbf{Capability} & \textbf{Engelen} & \textbf{Holubenko} & \textbf{HuntGPT} & \textbf{Khediri} & \textbf{SentinelIQ} \\
+ & \cite{engelen2021troubleshooting} & \cite{holubenko2023intelligent} & \cite{ali2023huntgpt} & \cite{khediri2024enhancing} & \textbf{(Ours)} \\
 \midrule
-Live Host Capture & No & No & No & \textbf{Yes} \\
-OS Process Mapping & No & No & No & \textbf{Yes} \\
-TreeSHAP + LLM & No & Yes & Yes & \textbf{Yes} \\
-Faithfulness Verifier & No & No & No & \textbf{Yes} \\
-Prompt-Inj. Defense & No & No & No & \textbf{Yes} \\
-Safe Auto-Firewall & No & No & No & \textbf{Yes} \\
+Dataset / Drift Audit & \checkmark & -- & -- & -- & \checkmark \\
+Live Host / Edge Capture & -- & \checkmark & -- & -- & \checkmark \\
+XAI (SHAP) Attributions & -- & -- & \checkmark & \checkmark & \checkmark \\
+LLM Triage Guidance & -- & -- & \checkmark & \checkmark & \checkmark \\
+OS Process Attribution & -- & -- & -- & -- & \checkmark \\
+Faithfulness \& PI Guard & -- & -- & -- & -- & \checkmark \\
+Lockout-Safe Firewall & -- & Partial & -- & -- & \checkmark \\
 \bottomrule
 \end{tabular}
 \end{table}

@@ -103,6 +103,37 @@ def clean_latex_inline(text: str, cite_map: Dict[str, int]) -> str:
     return s
 
 
+def set_booktabs_borders(tbl) -> None:
+    """Apply classic IEEE three-line (booktabs) table borders: top, header bottom, table bottom only."""
+    tblPr = tbl._tbl.tblPr
+    borders = OxmlElement("w:tblBorders")
+    for side, val, sz in [
+        ("top", "single", "12"),
+        ("bottom", "single", "12"),
+        ("left", "none", "0"),
+        ("right", "none", "0"),
+        ("insideH", "none", "0"),
+        ("insideV", "none", "0"),
+    ]:
+        el = OxmlElement(f"w:{side}")
+        el.set(qn("w:val"), val)
+        if sz != "0":
+            el.set(qn("w:sz"), sz)
+            el.set(qn("w:color"), "111111")
+        borders.append(el)
+    tblPr.append(borders)
+    # Thin rule under header row
+    for cell in tbl.rows[0].cells:
+        tcPr = cell._tc.get_or_add_tcPr()
+        tcB = OxmlElement("w:tcBorders")
+        bot = OxmlElement("w:bottom")
+        bot.set(qn("w:val"), "single")
+        bot.set(qn("w:sz"), "6")
+        bot.set(qn("w:color"), "111111")
+        tcB.append(bot)
+        tcPr.append(tcB)
+
+
 def add_styled_table(doc: Document, caption: str, headers: List[str], rows: List[List[str]]) -> None:
     p_cap = doc.add_paragraph()
     p_cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -110,18 +141,14 @@ def add_styled_table(doc: Document, caption: str, headers: List[str], rows: List
     p_cap.paragraph_format.space_after = Pt(4)
     r = p_cap.add_run(caption)
     r.bold = True
-    r.font.size = Pt(9.5)
+    r.font.size = Pt(9.0)
 
     tbl = doc.add_table(rows=1 + len(rows), cols=len(headers))
-    tbl.style = "Table Grid"
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+    set_booktabs_borders(tbl)
 
     for j, h in enumerate(headers):
         cell = tbl.rows[0].cells[j]
-        tcPr = cell._tc.get_or_add_tcPr()
-        shd = OxmlElement("w:shd")
-        shd.set(qn("w:fill"), "E2E8F0")
-        tcPr.append(shd)
         p = cell.paragraphs[0]
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER if j > 0 else WD_ALIGN_PARAGRAPH.LEFT
         run = p.add_run(h)
@@ -252,15 +279,16 @@ def main() -> None:
 
     add_styled_table(
         doc,
-        "TABLE I. COMPARISON WITH REPRESENTATIVE XAI AND LLM-ASSISTED NIDS",
-        ["Capability", "Engelen'21", "HuntGPT'23", "Khediri'24", "SentinelIQ"],
+        "TABLE I. COMPARISON WITH REPRESENTATIVE NIDS, XAI, AND LLM-ASSISTED WORKS",
+        ["Capability", "Engelen [5]", "Holubenko [18]", "HuntGPT [13]", "Khediri [14]", "SentinelIQ (Ours)"],
         [
-            ["Live Host Capture", "No", "No", "No", "Yes"],
-            ["OS Process Mapping", "No", "No", "No", "Yes"],
-            ["TreeSHAP + LLM", "No", "Yes", "Yes", "Yes"],
-            ["Faithfulness Verifier", "No", "No", "No", "Yes"],
-            ["Prompt-Inj. Defense", "No", "No", "No", "Yes"],
-            ["Safe Auto-Firewall", "No", "No", "No", "Yes"],
+            ["Dataset / Drift Audit", "✓", "—", "—", "—", "✓"],
+            ["Live Host / Edge Capture", "—", "✓", "—", "—", "✓"],
+            ["XAI (SHAP) Attributions", "—", "—", "✓", "✓", "✓"],
+            ["LLM Triage Guidance", "—", "—", "✓", "✓", "✓"],
+            ["OS Process Attribution", "—", "—", "—", "—", "✓"],
+            ["Faithfulness & PI Guard", "—", "—", "—", "—", "✓"],
+            ["Lockout-Safe Firewall", "—", "Partial", "—", "—", "✓"],
         ],
     )
 
